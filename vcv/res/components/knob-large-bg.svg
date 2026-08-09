@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8.56mm" height="8.56mm" viewBox="0 0 8.56 8.56">
+  <defs>
+    <radialGradient id="knobGradLarge" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#423c37"/>
+      <stop offset="100%" stop-color="#28231f"/>
+    </radialGradient>
+  </defs>
+  <circle cx="4.28" cy="4.28" r="4.28" fill="url(#knobGradLarge)"/>
+  <circle cx="4.28" cy="4.28" r="3.93" fill="none" stroke="#6e6150" stroke-width="0.5" stroke-opacity="0.4"/>
+</svg>

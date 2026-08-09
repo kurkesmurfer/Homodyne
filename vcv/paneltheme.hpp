@@ -1,0 +1,199 @@
+// Shared "Bone" panel design system for the Homodyne plugin set.
+// Kurkesmurfer
+// Author: Peet van Tooren (kurkesmurfer)
+// License: GPL-3.0-or-later
+//
+// Applies the Kurkesmurfer Bone palette/type system across all modules. See
+// ~/Development/Kurkesmurfer/README.md for the source spec. Labels are drawn
+// via NanoVG (PanelText, plugin.hpp)
+// rather than SVG <text> because this build's NanoSVG parser doesn't render
+// <text> or <image> elements at all -- confirmed against dep/include/nanosvg.h.
+
+#pragma once
+#include <rack.hpp>
+#include "plugin.hpp"
+
+using namespace rack;
+
+namespace homodyne {
+
+// ---- Color tokens (design_handoff README, "Colors" table) ----
+inline NVGcolor colorTitle()      { return nvgRGB(0xd8, 0xcc, 0xb8); }
+inline NVGcolor colorSubtitle()   { return nvgRGB(0x8a, 0x7e, 0x70); }
+inline NVGcolor colorLabelPrimary() { return nvgRGB(0xb7, 0xac, 0x9d); }
+inline NVGcolor colorLabelSection() { return nvgRGB(0x7b, 0x6f, 0x62); }
+inline NVGcolor colorLabelCV()    { return nvgRGB(0x8a, 0x7e, 0x70); }
+inline NVGcolor colorLabelIO()    { return nvgRGB(0xcf, 0xc2, 0xaf); }
+
+// Light Bone palette. These values are shared with the SpaceTime panels so
+// the Kurkesmurfer module families remain visually coherent in the same rack.
+inline NVGcolor colorTitleLight()        { return nvgRGB(0x2b, 0x25, 0x20); }
+inline NVGcolor colorSubtitleLight()     { return nvgRGB(0x5f, 0x56, 0x4d); }
+inline NVGcolor colorLabelPrimaryLight() { return nvgRGB(0x33, 0x2d, 0x27); }
+inline NVGcolor colorLabelSectionLight() { return nvgRGB(0x67, 0x5d, 0x53); }
+inline NVGcolor colorLabelCVLight()      { return nvgRGB(0x5d, 0x55, 0x4d); }
+inline NVGcolor colorLabelIOLight()      { return nvgRGB(0x20, 0x1c, 0x18); }
+
+// ---- Fonts (bundled; Window::loadFont caches by filename, cheap to call repeatedly) ----
+inline std::shared_ptr<rack::window::Font> fontTitle() {
+    static std::shared_ptr<rack::window::Font> f =
+        APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/Fraunces-SemiBold.ttf"));
+    return f;
+}
+inline std::shared_ptr<rack::window::Font> fontLabelMedium() {
+    static std::shared_ptr<rack::window::Font> f =
+        APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/BarlowCondensed-Medium.ttf"));
+    return f;
+}
+inline std::shared_ptr<rack::window::Font> fontLabelSemiBold() {
+    static std::shared_ptr<rack::window::Font> f =
+        APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/BarlowCondensed-SemiBold.ttf"));
+    return f;
+}
+inline std::shared_ptr<rack::window::Font> fontLabelBold() {
+    static std::shared_ptr<rack::window::Font> f =
+        APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/BarlowCondensed-Bold.ttf"));
+    return f;
+}
+
+#ifndef METAMODULE
+struct ThemedPanel : app::SvgPanel {
+    std::shared_ptr<window::Svg> lightSvg;
+    std::shared_ptr<window::Svg> darkSvg;
+    bool lastDark = false;
+    bool initialized = false;
+
+    void setBackgrounds(std::shared_ptr<window::Svg> light,
+                        std::shared_ptr<window::Svg> dark) {
+        lightSvg = light;
+        darkSvg = dark;
+        updateBackground();
+    }
+
+    void updateBackground() {
+        bool dark = useDarkPanels();
+        if (initialized && dark == lastDark)
+            return;
+        lastDark = dark;
+        initialized = true;
+        app::SvgPanel::setBackground(dark ? darkSvg : lightSvg);
+    }
+
+    void step() override {
+        updateBackground();
+        app::SvgPanel::step();
+    }
+};
+
+inline ThemedPanel* createThemedPanel(const std::string& lightPath,
+                                      const std::string& darkPath) {
+    ThemedPanel* panel = new ThemedPanel;
+    panel->setBackgrounds(window::Svg::load(lightPath), window::Svg::load(darkPath));
+    return panel;
+}
+
+inline void appendPanelThemeMenu(Menu* menu) {
+    static const std::vector<std::string> labels = {"Follow Rack", "Light", "Dark"};
+    menu->addChild(createIndexSubmenuItem("Panel theme", labels,
+        []() { return panelThemePreference + 1; },
+        [](int value) { setPanelThemePreference(value - 1); }));
+}
+
+// Convenience factory: positions a PanelText at an mm coordinate, centered.
+inline PanelText* addLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text,
+                            std::shared_ptr<rack::window::Font> font, float fontSize,
+                            NVGcolor color, float letterSpacing = 0.f,
+                            NVGcolor lightColor = nvgRGBA(0, 0, 0, 0)) {
+    auto* t = new PanelText;
+    t->text = text;
+    t->font = font;
+    t->fontSize = fontSize;
+    t->color = color;
+    t->lightColor = lightColor.a > 0.f ? lightColor : color;
+    t->themeAware = true;
+    t->letterSpacing = letterSpacing;
+    t->box.pos = mm2px(Vec(xmm, ymm));
+    t->box.size = Vec(0, 0);
+    w->addChild(t);
+    return t;
+}
+
+inline void addTitle(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontTitle(), 16.f, colorTitle(), 0.4f, colorTitleLight());
+}
+inline void addSubtitle(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelMedium(), 7.f, colorSubtitle(), 0.6f, colorSubtitleLight());
+}
+inline void addKnobLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelSemiBold(), 7.5f, colorLabelPrimary(), 0.5f, colorLabelPrimaryLight());
+}
+inline void addSectionHeading(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelSemiBold(), 7.f, colorLabelSection(), 0.7f, colorLabelSectionLight());
+}
+inline void addCvLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelSemiBold(), 7.f, colorLabelCV(), 0.5f, colorLabelCVLight());
+}
+inline void addIoLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelBold(), 7.5f, colorLabelIO(), 0.5f, colorLabelIOLight());
+}
+
+// The 0.70 scale used by the panel family resolves to the approved
+// 5.41 x 10.94 mm painted mark.
+struct CornerMark : SvgWidget {
+    CornerMark(float panelWidthMm, float panelHeightMm, float scale = 1.f,
+               float rightMarginMm = 3.21f, float bottomMarginMm = 9.36f) {
+        float w = 7.7286f * scale;
+        float h = 15.6286f * scale;
+        box.pos = mm2px(Vec(panelWidthMm - rightMarginMm - w,
+                           panelHeightMm - bottomMarginMm - h));
+        box.size = mm2px(Vec(w, h));
+        setSvg(APP->window->loadSvg(asset::plugin(pluginInstance,
+            "res/kurkesmurfer-panel-logo.svg")));
+    }
+};
+#else
+inline app::SvgPanel* createThemedPanel(const std::string&,
+                                        const std::string& darkPath) {
+    return createPanel(darkPath);
+}
+#endif
+
+// ---- Custom knobs: static gradient+ring body (bg), rotating indicator (fg) ----
+struct HomodyneKnobLarge : app::SvgKnob {
+    widget::SvgWidget* bg;
+    HomodyneKnobLarge() {
+        minAngle = -0.83f * M_PI;
+        maxAngle = 0.83f * M_PI;
+        bg = new widget::SvgWidget;
+        fb->addChildBelow(bg, tw);
+        bg->setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/knob-large-bg.svg")));
+        setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/knob-large-fg.svg")));
+    }
+};
+
+struct HomodyneKnobSmall : app::SvgKnob {
+    widget::SvgWidget* bg;
+    HomodyneKnobSmall() {
+        minAngle = -0.83f * M_PI;
+        maxAngle = 0.83f * M_PI;
+        bg = new widget::SvgWidget;
+        fb->addChildBelow(bg, tw);
+        bg->setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/knob-small-bg.svg")));
+        setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/knob-small-fg.svg")));
+    }
+};
+
+// ---- Custom jacks: neutral ring for CV/modulation, red ring for signal I/O ----
+struct CvJack : app::SvgPort {
+    CvJack() {
+        setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/jack-cv.svg")));
+    }
+};
+
+struct IoJack : app::SvgPort {
+    IoJack() {
+        setSvg(window::Svg::load(asset::plugin(pluginInstance, "res/components/jack-io.svg")));
+    }
+};
+
+} // namespace homodyne

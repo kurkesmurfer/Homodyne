@@ -1,0 +1,12 @@
+.DS_Store
+/dist/
+/vcv/build/
+/vcv/dep/
+/vcv/dist/
+/vcv/plugin.dylib
+/vcv/plugin.dll
+/vcv/plugin.so
+/metamodule/build*/
+/metamodule/metamodule-plugins/
+*.vcvplugin
+*.mmplugin

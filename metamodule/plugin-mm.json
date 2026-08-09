@@ -1,0 +1,32 @@
+{
+  "MetaModulePluginMaintainer": "Kurkesmurfer",
+  "MetaModulePluginMaintainerEmail": "",
+  "MetaModulePluginMaintainerUrl": "https://www.kurkesmurfer.com/homodyne/",
+  "MetaModuleDescription": "Homodyne — quadrature signal processing modules (amplifier, resonant filter, TZ quadrature oscillator, demodulator, Hilbert transform, polar computer).",
+  "MetaModuleIncludedModules": [
+    {
+      "slug": "Amp",
+      "name": "AMP"
+    },
+    {
+      "slug": "Bandf",
+      "name": "BANDF"
+    },
+    {
+      "slug": "Quadosc",
+      "name": "QUADOSC"
+    },
+    {
+      "slug": "Demod",
+      "name": "DEMOD"
+    },
+    {
+      "slug": "Hilbert",
+      "name": "HILBERT"
+    },
+    {
+      "slug": "Polar",
+      "name": "POLAR"
+    }
+  ]
+}
