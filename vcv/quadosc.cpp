@@ -12,6 +12,8 @@ static constexpr float C4_HZ = 261.6256f;
 void QuadoscModule::process(const ProcessArgs& args) {
     homodyneFlushDenormals();
 
+    homodyne::BusMessage bus = receiveBus();
+
     float pitch = params[FREQ_PARAM].getValue()
                 + clamp(inputs[FREQ_CV_INPUT].getVoltage(), -10.f, 10.f);
 
@@ -37,14 +39,22 @@ void QuadoscModule::process(const ProcessArgs& args) {
     float I, Q;
     osc.process(fEff / args.sampleRate, phaseOffset, I, Q);
 
-    outputs[I_OUTPUT].setVoltage(I * 5.f);
-    outputs[Q_OUTPUT].setVoltage(Q * 5.f);
+    float iVoltage = I * 5.f;
+    float qVoltage = Q * 5.f;
+    outputs[I_OUTPUT].setVoltage(iVoltage);
+    outputs[Q_OUTPUT].setVoltage(qVoltage);
 
     // Pitch of the effective frequency as 1V/oct (C4 = 0 V), for tracking
     // patches (BANDF CENTRE CV). Floors at -10 V when stopped.
     float mag = std::fabs(fEff);
     float pitchOut = mag > 1e-6f ? std::log2(mag / C4_HZ) : -10.f;
-    outputs[PITCH_OUTPUT].setVoltage(clamp(pitchOut, -10.f, 10.f));
+    float pitchVoltage = clamp(pitchOut, -10.f, 10.f);
+    outputs[PITCH_OUTPUT].setVoltage(pitchVoltage);
+    bus.setReference(iVoltage, qVoltage, pitchVoltage);
+    sendBus(bus);
+    bool linked = busOutputConnected();
+    setBipolarActivity(BUS_I_LIGHT_RED, iVoltage, linked, args.sampleTime);
+    setBipolarActivity(BUS_Q_LIGHT_RED, qVoltage, linked, args.sampleTime);
 }
 
 Model* modelQuadosc = createModel<QuadoscModule, QuadoscWidget>("Quadosc");

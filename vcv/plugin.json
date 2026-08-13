@@ -13,37 +13,37 @@
         {
             "slug": "Amp",
             "name": "AMP",
-            "description": "Input amplifier — stepped preamp, 60 dB gain VCA, differential input, AC/DC coupling",
+            "description": "Input amplifier — stepped preamp, 60 dB gain VCA, differential input, AC/DC coupling, Homodyne bus output",
             "tags": ["Amplifier", "Distortion", "VCA"]
         },
         {
             "slug": "Bandf",
             "name": "BANDF",
-            "description": "Variable bandwidth filter — centre, width, resonance, self-oscillating",
+            "description": "Variable bandwidth filter — centre, width, resonance, self-oscillating, AMP-normalled input",
             "tags": ["Filter", "Oscillator"]
         },
         {
             "slug": "Quadosc",
             "name": "QUADOSC",
-            "description": "Through-zero quadrature oscillator — TZFM, symmetry, LFO/VCO ranges, I/Q and pitch outputs",
+            "description": "Through-zero quadrature oscillator — TZFM, symmetry, LFO/VCO ranges, I/Q and pitch outputs, DEMOD-normalled reference",
             "tags": ["Oscillator", "Low-frequency oscillator"]
-        },
-        {
-            "slug": "Demod",
-            "name": "DEMOD",
-            "description": "Quadrature demodulator — dual balanced modulators, external X/Y/I/Q inputs, time constant filters, sum/difference outputs",
-            "tags": ["Effect", "Ring modulator"]
         },
         {
             "slug": "Hilbert",
             "name": "HILBERT",
-            "description": "Hilbert transform — 90-degree phase-shifted output",
+            "description": "Hilbert transform — normalled monitor input and 0/90-degree DEMOD feed",
             "tags": ["Effect"]
+        },
+        {
+            "slug": "Demod",
+            "name": "DEMOD",
+            "description": "Quadrature demodulator — normalled monitor/Hilbert and QUADOSC inputs, time constant filters, sum/difference outputs",
+            "tags": ["Effect", "Ring modulator"]
         },
         {
             "slug": "Polar",
             "name": "POLAR",
-            "description": "Polar computer — converts I/Q to magnitude and phase",
+            "description": "Polar computer — converts I/Q to magnitude and phase, normalled from DEMOD X′/Y′",
             "tags": ["Utility"]
         }
     ]

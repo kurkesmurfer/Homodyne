@@ -12,6 +12,8 @@ static const float preampGain[7] = {0.f, 0.1f, 0.31623f, 1.f, 3.1623f, 10.f, 31.
 void AmpModule::process(const ProcessArgs& args) {
     homodyneFlushDenormals();
 
+    homodyne::BusMessage bus = receiveBus();
+
     if (args.sampleRate != lastSampleRate) {
         lastSampleRate = args.sampleRate;
         acCouple.setCoeff(args.sampleRate, 16.f);
@@ -24,7 +26,7 @@ void AmpModule::process(const ProcessArgs& args) {
         in = acCouple.processHP(in);
 
     int step = clamp((int)std::round(params[PREAMP_PARAM].getValue()), 0, 6);
-    float x = in * preampGain[step];
+    float preampOut = in * preampGain[step];
 
     // Gain VCA: knob 0..+60 dB, CV at up to 12 dB/V, total clamped to
     // -20..+100 dB as on the hardware
@@ -32,11 +34,21 @@ void AmpModule::process(const ProcessArgs& args) {
              + params[GAIN_MOD_PARAM].getValue() * 12.f
                * clamp(inputs[GAIN_CV_INPUT].getVoltage(), -10.f, 10.f);
     db = clamp(db, -20.f, 100.f);
-    x *= std::pow(10.f, db / 20.f);
+    float filterGain = std::pow(10.f, db / 20.f);
+    float x = preampOut * filterGain;
 
     // Soft saturation toward the +-10 V rails; overdrive is a feature
     float y = 10.f * std::tanh(0.1f * x);
     outputs[OUT_OUTPUT].setVoltage(y);
+
+    // Collide places the gain VCA after its variable-bandwidth filter. AMP
+    // remains a complete standalone amplifier at its panel output, while the
+    // bus carries the preamp signal and filter-gain setting separately so an
+    // adjacent BANDF can reproduce the hardware signal order.
+    bus.setPreamp(preampOut, filterGain);
+    sendBus(bus);
+    setBipolarActivity(BUS_OUT_LIGHT_RED, preampOut,
+                       busOutputConnected(), args.sampleTime);
 
     // Level/overload indicator: green tracks level, red latches briefly on clip
     lights[LEVEL_LIGHT_GREEN].setBrightnessSmooth(std::fabs(y) * 0.1f, args.sampleTime);

@@ -62,9 +62,11 @@ create_plugin(
         DESTINATION ${INSTALL_DIR}
 )
 
-# Version the output filename — internal archive dir stays Homodyne/ to match
-# the plugin slug (required for asset loading).
-if(TARGET plugin)
+# Version the output filename for standalone hardware builds. In simulator
+# builds, create_plugin() exposes a directory-scoped shared `plugin` target that
+# belongs to another built-in plugin and cannot accept commands from here.
+# The internal archive dir stays Homodyne/ to match the plugin slug.
+if(PROJECT_IS_TOP_LEVEL AND TARGET plugin)
 add_custom_command(TARGET plugin POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E rename
                 ${INSTALL_DIR}/Homodyne.mmplugin

@@ -136,6 +136,25 @@ inline void addCvLabel(ModuleWidget* w, float xmm, float ymm, const std::string&
 inline void addIoLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
     addLabel(w, xmm, ymm, text, fontLabelBold(), 7.5f, colorLabelIO(), 0.5f, colorLabelIOLight());
 }
+inline void addNormalHeading(ModuleWidget* w, float xmm, float ymm) {
+    addLabel(w, xmm, ymm, "NORMAL CHAIN", fontLabelSemiBold(), 6.5f,
+             nvgRGB(0xc1, 0x3c, 0x36), 0.8f, nvgRGB(0xa8, 0x32, 0x32));
+}
+inline void addNormalLabel(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
+    addLabel(w, xmm, ymm, text, fontLabelBold(), 6.5f,
+             colorLabelIO(), 0.35f, colorLabelIOLight());
+}
+
+// Collide-style bipolar activity indicator: red for positive voltage, blue for
+// negative voltage. Two adjacent LightIds are consumed by this widget.
+template <typename TBase = GrayModuleLightWidget>
+struct TRedBlueLight : TBase {
+    TRedBlueLight() {
+        this->addBaseColor(SCHEME_RED);
+        this->addBaseColor(SCHEME_BLUE);
+    }
+};
+using RedBlueLight = TRedBlueLight<>;
 
 // The 0.70 scale used by the panel family resolves to the approved
 // 5.41 x 10.94 mm painted mark.

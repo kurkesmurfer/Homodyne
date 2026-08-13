@@ -58,12 +58,12 @@ DPI = 47.44
 MM_PER_NVG_UNIT = 25.4 / 75.0  # Rack's SVG_DPI = 75 px/inch
 
 # ---- Bone palette (vcv/paneltheme.hpp) ----
-COLOR_TITLE = "#d8ccb8"
-COLOR_SUBTITLE = "#8a7e70"
-COLOR_LABEL_PRIMARY = "#b7ac9d"
-COLOR_LABEL_SECTION = "#7b6f62"
-COLOR_LABEL_CV = "#8a7e70"
-COLOR_LABEL_IO = "#cfc2af"
+COLOR_TITLE = "#2b2520"
+COLOR_SUBTITLE = "#5f564d"
+COLOR_LABEL_PRIMARY = "#332d27"
+COLOR_LABEL_SECTION = "#675d53"
+COLOR_LABEL_CV = "#5d554d"
+COLOR_LABEL_IO = "#201c18"
 
 FONTS = {
     "title": f"{FONT_DIR}/Fraunces-SemiBold.ttf",
@@ -207,11 +207,15 @@ def corner_mark(panel_w, panel_h, uid, scale=0.70, right_margin=3.21, bottom_mar
 def screws_and_dividers(w, h, dividers):
     """Common background plate: fill + 4 corner screws + accent rects, as in
     vcv/res/*.svg."""
-    parts = [f'<rect width="{w}" height="{h}" fill="#1d1713"/>']
-    for cx, cy in [(1.870, 1.870), (w - 1.870, 1.870), (1.870, h - 1.870), (w - 1.870, h - 1.870)]:
-        parts.append(f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="0.735" fill="#6e6150" '
-                      f'stroke="#362c24" stroke-width="0.3"/>')
+    parts = [f'<rect width="{w}" height="{h}" fill="#e7e4de"/>']
+    for cx, cy in [(3.000, 3.500), (w - 3.000, 3.500), (3.000, h - 3.500), (w - 3.000, h - 3.500)]:
+        parts.append(f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="1.5" fill="#aaa39a" '
+                      f'stroke="#70685f" stroke-width="0.4"/>')
     for (x, y, dw, dh, fill, op) in dividers:
+        if fill == "#c13c36":
+            fill, op = "#a83232", 0.65
+        elif fill == "#50463c":
+            fill, op = "#9a9288", 0.7
         parts.append(f'<rect x="{x}" y="{y}" width="{dw}" height="{dh}" fill="{fill}" opacity="{op}"/>')
     return "".join(parts)
 
@@ -229,7 +233,7 @@ def render_supersampled(svg_path, png_path, target_w, target_h):
                             output_height=target_h * SUPERSAMPLE)
     big = Image.open(io.BytesIO(raw)).convert("RGBA")
     small = big.resize((target_w, target_h), Image.LANCZOS)
-    flat = Image.new("RGB", small.size, (29, 23, 19))  # panel base color, safety net
+    flat = Image.new("RGB", small.size, (231, 228, 222))  # panel base color, safety net
     flat.paste(small, mask=small.split()[-1])
     flat.save(png_path)
 
