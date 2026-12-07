@@ -48,8 +48,8 @@ SUPERSAMPLE = 8
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOMODYNE = os.path.normpath(os.path.join(HERE, "..", ".."))
-FONT_DIR = f"{HOMODYNE}/vcv/res/fonts"
-COMPONENTS_SRC = f"{HOMODYNE}/vcv/res/components"
+FONT_DIR = f"{HOMODYNE}/res/fonts"
+COMPONENTS_SRC = f"{HOMODYNE}/res/components"
 OUT_ARTWORK = f"{HOMODYNE}/metamodule/artwork"
 OUT_ASSETS = f"{HOMODYNE}/metamodule/assets"
 OUT_ASSETS_COMPONENTS = f"{HOMODYNE}/metamodule/assets/components"
@@ -181,7 +181,7 @@ def io_label_group(text, cx, cy):
 
 # ---- canonical panel logo (loaded from vcv/res) ----
 def logo_inner():
-    path = os.path.join(HOMODYNE, "vcv", "res", "kurkesmurfer-panel-logo.svg")
+    path = os.path.join(HOMODYNE, "res", "kurkesmurfer-panel-logo.svg")
     source = open(path, encoding="utf-8").read()
     return re.search(r"<svg[^>]*>(.*)</svg>", source, re.DOTALL).group(1)
 

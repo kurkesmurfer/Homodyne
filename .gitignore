@@ -1,12 +1,39 @@
-.DS_Store
-/dist/
-/vcv/build/
-/vcv/dep/
-/vcv/dist/
-/vcv/plugin.dylib
-/vcv/plugin.dll
-/vcv/plugin.so
-/metamodule/build*/
-/metamodule/metamodule-plugins/
+# Build output
+build/
+dist/
+dep/
+*.dylib
+*.so
+*.dll
+*.o
+*.d
 *.vcvplugin
+plugin.dylib
+
+# Hardware targets
+metamodule/build/
+metamodule/metamodule-plugins/
+daisy/build/
+distingnt/plugins/
+distingnt/build/
+
+# Host tests
+test/run
+test/*.o
+
+# Local settings and scratch
+local.mk
+__pycache__/
+*.panelgen.sha256
+.DS_Store
+*.log
+
+# Not redistributable: kept in the working copy, never published
+reference/
+spice/
+
+# Homodyne: generated
+metamodule/plugin.json
+metamodule/build*/
 *.mmplugin
+*.pyc

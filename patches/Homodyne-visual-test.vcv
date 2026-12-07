@@ -1,0 +1,56 @@
+{
+  "version": "2.6.6",
+  "zoom": 1.0,
+  "gridOffset": [-15.0, 0.0],
+  "modules": [
+    {
+      "id": 1001,
+      "plugin": "Homodyne",
+      "model": "Amp",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [0, 0]
+    },
+    {
+      "id": 1002,
+      "plugin": "Homodyne",
+      "model": "Bandf",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [8, 0]
+    },
+    {
+      "id": 1003,
+      "plugin": "Homodyne",
+      "model": "Quadosc",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [16, 0]
+    },
+    {
+      "id": 1004,
+      "plugin": "Homodyne",
+      "model": "Demod",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [22, 0]
+    },
+    {
+      "id": 1005,
+      "plugin": "Homodyne",
+      "model": "Hilbert",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [30, 0]
+    },
+    {
+      "id": 1006,
+      "plugin": "Homodyne",
+      "model": "Polar",
+      "version": "2.0.0",
+      "params": [],
+      "pos": [38, 0]
+    }
+  ],
+  "cables": []
+}

@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RES = ROOT / "vcv" / "res"
+RES = ROOT / "res"
 LOGO = RES / "kurkesmurfer-panel-logo.svg"
 
 MODULES = {

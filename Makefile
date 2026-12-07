@@ -1,31 +1,28 @@
-VCV_DIR := vcv
-TOOLCHAIN_DIR ?= $(HOME)/Development/rack-plugin-toolchain
-JOBS ?= 4
+# Homodyne -- VCV Rack 2 plugin, Kurkesmurfer standard (see mk/kurk.mk).
+#
+# This is the only Makefile the VCV Library build runs. `make dist` needs
+# nothing but RACK_DIR; everything else lives in mk/kurk.mk and is inert
+# unless one of its own targets is asked for.
+RACK_DIR ?= $(HOME)/Development/Rack-SDK
 
-.PHONY: all clean cleandep dep dist install toolchain
+# Target-free models live in dsp/.
+FLAGS += -Idsp
 
-all:
-	$(MAKE) -C $(VCV_DIR)
+# Rack SDK 2.6.x declares its user-defined literals as `operator"" _i8`;
+# recent Apple clang warns about the space (-Wdeprecated-literal-operator).
+# Not our code, so silence that warning only. -Wno-unknown-warning-option
+# keeps older clang in the cross toolchain quiet; gcc ignores unknown -Wno-*.
+FLAGS += -Wno-deprecated-literal-operator -Wno-unknown-warning-option
 
-clean:
-	$(MAKE) -C $(VCV_DIR) clean
+SOURCES += $(wildcard src/*.cpp)
 
-cleandep:
-	$(MAKE) -C $(VCV_DIR) cleandep
+DISTRIBUTABLES += res
+DISTRIBUTABLES += $(wildcard presets)
+DISTRIBUTABLES += $(wildcard LICENSE*)
 
-dep:
-	$(MAKE) -C $(VCV_DIR) dep
+include $(RACK_DIR)/plugin.mk
 
-dist:
-	$(MAKE) -C $(VCV_DIR) dist
-	rm -rf dist
-	mkdir -p dist
-	cp $(VCV_DIR)/dist/*.vcvplugin dist/
-
-install:
-	$(MAKE) -C $(VCV_DIR) install
-
-toolchain:
-	@test -d "$(TOOLCHAIN_DIR)" || { echo "VCV toolchain not found: $(TOOLCHAIN_DIR)" >&2; exit 1; }
-	@command -v docker >/dev/null || { echo "Docker is required by the VCV toolchain on macOS" >&2; exit 1; }
-	cd "$(TOOLCHAIN_DIR)" && $(MAKE) -j$(JOBS) docker-plugin-build PLUGIN_DIR="$(CURDIR)" MAKE=make
+# Local, uncommitted path overrides (SDK locations etc.).
+-include local.mk
+include mk/targets.mk
+include mk/kurk.mk

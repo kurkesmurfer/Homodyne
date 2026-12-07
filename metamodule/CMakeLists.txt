@@ -29,10 +29,10 @@ message("Plugin version: ${_plugin_version}")
 
 add_library(homodyne STATIC)
 
-# Same source files as the VCV build (vcv/Makefile) — DSP cores in dsp/ are
+# Same source files as the VCV build (src/) — DSP cores in dsp/ are
 # platform-independent (<cmath> only) and compile unmodified. Panel widget
 # code guards all NanoVG-only label/logo drawing behind #ifndef METAMODULE.
-set(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../vcv)
+set(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../src)
 set(DSP_DIR ${CMAKE_CURRENT_LIST_DIR}/../dsp)
 
 target_sources(homodyne
