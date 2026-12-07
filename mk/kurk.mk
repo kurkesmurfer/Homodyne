@@ -12,7 +12,7 @@
 #     that needs it, naming the variable to set;
 #   - writes only to build/, test/, the target folders and Rack's plugin
 #     folder (install targets).
-KURK_MK_VERSION := 1.0.2
+KURK_MK_VERSION := 1.0.3
 
 # ---- Locations (override in local.mk or the environment) --------------------
 TOOLCHAIN_DIR      ?= $(HOME)/Development/rack-plugin-toolchain
@@ -24,6 +24,8 @@ DAISYSP_DIR        ?= $(HOME)/Development/Daisy/DaisySP
 NT_API_PATH        ?= $(HOME)/Development/distingNT_API
 PICO_SDK_PATH      ?= $(HOME)/Development/pico-sdk
 PANELGEN_DIR       ?= $(HOME)/Development/PanelGenerator
+# Mirror of a MetaModule SD card: the latest .mmplugin of every plugin (make mm).
+MM_SDCARD_DIR      ?= $(abspath $(CURDIR)/../mm-sdcard)
 
 JOBS          ?= 4
 RACK_USER_DIR ?= $(HOME)/Library/Application Support/Rack2
@@ -44,7 +46,7 @@ kurk-need = @test -e "$($(1))" || { echo "$(1) not found: $($(1)) -- set it in l
 .PHONY: kurk-info sdk-versions test test-clean reinstall \
         cross toolchain toolchain-batch try-cross rack-check \
         panels panels-sync panels-check \
-        mm mm-assets mm-manifest mm-clean daisy daisy-flash nt targets
+        mm mm-assets mm-manifest mm-clean mm-sdcard daisy daisy-flash nt targets
 
 # ---- Info -------------------------------------------------------------------
 kurk-info:
@@ -194,6 +196,17 @@ mm: mm-manifest mm-assets
 	@out=metamodule/metamodule-plugins; \
 	if [ -f "$$out/$(SLUG).mmplugin" ]; then mv -f "$$out/$(SLUG).mmplugin" "$$out/$(SLUG)-v$(VERSION).mmplugin"; fi; \
 	ls -l "$$out/$(SLUG)-v$(VERSION).mmplugin"
+	$(MAKE) --no-print-directory mm-sdcard
+
+# Copy the latest package to $(MM_SDCARD_DIR)/metamodule-plugins, replacing any
+# other version of this plugin there (only the newest one per plugin is kept).
+mm-sdcard:
+	@pkg=metamodule/metamodule-plugins/$(SLUG)-v$(VERSION).mmplugin; \
+	test -f "$$pkg" || { echo "no $$pkg -- run make mm" >&2; exit 1; }; \
+	dst="$(MM_SDCARD_DIR)/metamodule-plugins"; mkdir -p "$$dst"; \
+	rm -f "$$dst/$(SLUG).mmplugin" "$$dst/$(SLUG)"-v[0-9]*.mmplugin; \
+	cp "$$pkg" "$$dst/"; \
+	echo "mm-sdcard: $$dst/$(SLUG)-v$(VERSION).mmplugin"
 
 mm-clean:
 	rm -rf metamodule/build metamodule/metamodule-plugins
