@@ -62,11 +62,14 @@ struct HilbertWidget : ModuleWidget {
     HilbertWidget(engine::Module* module) {
 #ifdef METAMODULE
         const float xLeft = 15.24f, xMid = 25.40f, xRight = 35.56f;
-        const float yCv = 58.2f, yAudio = 72.2f, yOut = 81.7f;
+        const float yCv = 58.2f, yAudio = 72.2f, yOut = 81.7f, yNormal = 104.2f;
 #else
         const float panelW = 40.64f;
         const float xLeft = 11.5f, xMid = 20.32f, xRight = 29.14f;
-        const float yCv = 53.7f, yAudio = 68.2f, yOut = 82.7f;
+        const float yCv = homodyne::grid::SECONDARY_Y;
+        const float yAudio = homodyne::grid::TERTIARY_Y;
+        const float yOut = homodyne::grid::IO_Y;
+        const float yNormal = homodyne::grid::NORMAL_Y;
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(
@@ -74,7 +77,7 @@ struct HilbertWidget : ModuleWidget {
             asset::plugin(pluginInstance, "res/Hilbert.svg")));
 
 #ifndef METAMODULE
-        homodyne::addTitle(this, panelW * 0.5f, 5.6f, "Hilbert");
+        homodyne::addHeaderLockup(this, panelW, "Hilbert", 16.2f);
         homodyne::addSubtitle(this, panelW * 0.5f, 10.2f, "90\xC2\xB0 PHASE SPLITTER");
 #endif
 
@@ -88,29 +91,29 @@ struct HilbertWidget : ModuleWidget {
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xLeft, yCv)), module, HilbertModule::CUTOFF_CV_INPUT));
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xRight, yCv)), module, HilbertModule::RESONANCE_CV_INPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 47.2f, "CV");
-        homodyne::addCvLabel(this, xLeft, 58.2f, "CENTER");
-        homodyne::addCvLabel(this, xRight, 58.2f, "SPREAD");
+        homodyne::addSectionHeading(this, xMid, 38.1f, "CV");
+        homodyne::addCvLabel(this, xLeft, homodyne::grid::SECONDARY_LABEL_Y, "CENTER");
+        homodyne::addCvLabel(this, xRight, homodyne::grid::SECONDARY_LABEL_Y, "SPREAD");
 #endif
 
         addInput(createInputCentered<homodyne::IoJack>(mm2px(Vec(xMid, yAudio)), module, HilbertModule::AUDIO_INPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 61.7f, "I / O");
-        homodyne::addIoLabel(this, xMid, 72.7f, "AUDIO");
+        homodyne::addSectionHeading(this, xMid, homodyne::grid::TERTIARY_HEADING_Y, "I / O");
+        homodyne::addIoLabel(this, xMid, homodyne::grid::TERTIARY_LABEL_Y, "AUDIO");
 #endif
 
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xLeft, yOut)), module, HilbertModule::OUTPUT_0));
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xRight, yOut)), module, HilbertModule::OUTPUT_90));
 #ifndef METAMODULE
-        homodyne::addIoLabel(this, xLeft, 87.2f, "0\xC2\xB0");
-        homodyne::addIoLabel(this, xRight, 87.2f, "90\xC2\xB0");
-        homodyne::addNormalHeading(this, xMid, 96.8f);
-        homodyne::addNormalLabel(this, 5.8f, 104.7f, "MON");
-        homodyne::addNormalLabel(this, 34.4f, 104.7f, "X/Y >");
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(11.2f, 104.2f)), module, HilbertModule::BUS_IN_LIGHT_RED));
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(24.2f, 104.2f)), module, HilbertModule::BUS_X_LIGHT_RED));
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(29.3f, 104.2f)), module, HilbertModule::BUS_Y_LIGHT_RED));
-        addChild(new homodyne::CornerMark(panelW, 128.5f, 0.70f, 3.21f, 4.f));
+        homodyne::addIoLabel(this, xLeft, homodyne::grid::IO_LABEL_Y, "0\xC2\xB0");
+        homodyne::addIoLabel(this, xRight, homodyne::grid::IO_LABEL_Y, "90\xC2\xB0");
+        homodyne::addNormalHeading(this, xMid, homodyne::grid::NORMAL_HEADING_Y);
+        homodyne::addNormalLabel(this, 5.8f, 111.7f, "MON");
+        homodyne::addNormalLabel(this, 34.4f, 111.7f, "X/Y >");
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(11.2f, yNormal)), module, HilbertModule::BUS_IN_LIGHT_RED));
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(24.2f, yNormal)), module, HilbertModule::BUS_X_LIGHT_RED));
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(29.3f, yNormal)), module, HilbertModule::BUS_Y_LIGHT_RED));
+        homodyne::addManufacturerWordmark(this, panelW);
 #endif
     }
 

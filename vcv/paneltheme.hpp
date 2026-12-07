@@ -118,6 +118,57 @@ inline PanelText* addLabel(ModuleWidget* w, float xmm, float ymm, const std::str
     return t;
 }
 
+struct RotatedPanelText : PanelText {
+    float rotation = 0.f;
+
+    void draw(const DrawArgs& args) override {
+        nvgSave(args.vg);
+        nvgRotate(args.vg, rotation);
+        PanelText::draw(args);
+        nvgRestore(args.vg);
+    }
+};
+
+inline RotatedPanelText* addRotatedLabel(
+        ModuleWidget* w, float xmm, float ymm, float rotation,
+        const std::string& text, std::shared_ptr<rack::window::Font> font,
+        float fontSize, NVGcolor color, float letterSpacing,
+        NVGcolor lightColor) {
+    auto* t = new RotatedPanelText;
+    t->text = text;
+    t->font = font;
+    t->fontSize = fontSize;
+    t->color = color;
+    t->lightColor = lightColor;
+    t->themeAware = true;
+    t->letterSpacing = letterSpacing;
+    t->rotation = rotation;
+    t->box.pos = mm2px(Vec(xmm, ymm));
+    t->box.size = Vec(0, 0);
+    w->addChild(t);
+    return t;
+}
+
+// Qascade-derived five-lane vertical grid. Modules may assign different
+// functions to a lane, but controls and jacks should not drift off these
+// shared baselines.
+namespace grid {
+constexpr float PRIMARY_Y = 27.2f;
+constexpr float SECONDARY_Y = 48.2f;
+constexpr float TERTIARY_Y = 69.2f;
+constexpr float IO_Y = 90.2f;
+constexpr float NORMAL_Y = 111.2f;
+
+constexpr float PRIMARY_LABEL_Y = 32.7f;
+constexpr float SECONDARY_LABEL_Y = 52.9f;
+constexpr float TERTIARY_LABEL_Y = 73.7f;
+constexpr float IO_LABEL_Y = 94.7f;
+
+constexpr float TERTIARY_HEADING_Y = 59.1f;
+constexpr float IO_HEADING_Y = 80.1f;
+constexpr float NORMAL_HEADING_Y = 101.1f;
+}
+
 inline void addTitle(ModuleWidget* w, float xmm, float ymm, const std::string& text) {
     addLabel(w, xmm, ymm, text, fontTitle(), 16.f, colorTitle(), 0.4f, colorTitleLight());
 }
@@ -145,6 +196,78 @@ inline void addNormalLabel(ModuleWidget* w, float xmm, float ymm, const std::str
              colorLabelIO(), 0.35f, colorLabelIOLight());
 }
 
+// titleWidthMm is the measured/optically verified width of the live title.
+// The matching mark is embedded and clipped by generate_vcv_panels.py using
+// Qascade's exact geometry; only the title remains live NanoVG lettering.
+inline void addHeaderLockup(ModuleWidget* w, float panelWidthMm,
+                            const std::string& title, float titleWidthMm) {
+    constexpr float markHeightMm = 5.2f;
+    constexpr float markWidthMm = markHeightMm * (5.41f / 10.94f);
+    constexpr float gapMm = 1.2f;
+    const float lockupWidthMm = markWidthMm + gapMm + titleWidthMm;
+    const float leftMm = (panelWidthMm - lockupWidthMm) * 0.5f;
+    addTitle(w, leftMm + markWidthMm + gapMm + titleWidthMm * 0.5f,
+             5.8f, title);
+}
+
+// Compact profile: an upright canonical mark, a horizontal accent rule, then
+// clockwise title/subtitle lettering on one vertical reading axis.
+inline void addVerticalHeaderLockup(ModuleWidget* w, float panelWidthMm,
+                                    const std::string& title,
+                                    const std::string& subtitle) {
+    constexpr float rotation = 0.5f * M_PI;
+    const float centerX = panelWidthMm * 0.5f;
+    addRotatedLabel(w, centerX, 18.2f, rotation, title, fontTitle(),
+                    16.f, colorTitle(), 0.4f, colorTitleLight());
+    addRotatedLabel(w, centerX, 33.5f, rotation, subtitle,
+                    fontLabelMedium(), 7.f, colorSubtitle(), 0.6f,
+                    colorSubtitleLight());
+}
+
+struct ManufacturerWordmark : PanelText {
+    float panelWidthPx = 0.f;
+
+    void draw(const DrawArgs& args) override {
+        auto f = font ? font : APP->window->uiFont;
+        if (!f || !f->handle)
+            return;
+
+        nvgFontFaceId(args.vg, f->handle);
+        nvgFontSize(args.vg, fontSize);
+        nvgTextLetterSpacing(args.vg, letterSpacing);
+        const float wordWidth = nvgTextBounds(
+            args.vg, 0.f, 0.f, text.c_str(), nullptr, nullptr);
+        const float characterSpace = nvgTextBounds(
+            args.vg, 0.f, 0.f, " ", nullptr, nullptr);
+
+        // The lower screws are centered 3 mm from the panel edge and have a
+        // 1.5 mm radius. Require one font-space beyond each inner screw edge.
+        const float screwInnerEdgePx = mm2px(Vec(4.5f, 0.f)).x;
+        const float availableWidth = panelWidthPx - 2.f * screwInnerEdgePx;
+        if (wordWidth + 2.f * characterSpace > availableWidth)
+            return;
+
+        PanelText::draw(args);
+    }
+};
+
+inline void addManufacturerWordmark(ModuleWidget* w, float panelWidthMm) {
+    // Barlow's visible ascender height is about 58% of NanoVG's nominal
+    // pixel-height size, so 15.2 Rack units produces the required 3 mm mark.
+    auto* t = new ManufacturerWordmark;
+    t->text = "kurkesmurfer";
+    t->font = fontLabelSemiBold();
+    t->fontSize = 15.2f;
+    t->color = colorLabelPrimary();
+    t->lightColor = colorLabelPrimaryLight();
+    t->themeAware = true;
+    t->letterSpacing = 0.75f;
+    t->panelWidthPx = mm2px(Vec(panelWidthMm, 0.f)).x;
+    t->box.pos = mm2px(Vec(panelWidthMm * 0.5f, 125.f));
+    t->box.size = Vec(0, 0);
+    w->addChild(t);
+}
+
 // Collide-style bipolar activity indicator: red for positive voltage, blue for
 // negative voltage. Two adjacent LightIds are consumed by this widget.
 template <typename TBase = GrayModuleLightWidget>
@@ -156,20 +279,6 @@ struct TRedBlueLight : TBase {
 };
 using RedBlueLight = TRedBlueLight<>;
 
-// The 0.70 scale used by the panel family resolves to the approved
-// 5.41 x 10.94 mm painted mark.
-struct CornerMark : SvgWidget {
-    CornerMark(float panelWidthMm, float panelHeightMm, float scale = 1.f,
-               float rightMarginMm = 3.21f, float bottomMarginMm = 9.36f) {
-        float w = 7.7286f * scale;
-        float h = 15.6286f * scale;
-        box.pos = mm2px(Vec(panelWidthMm - rightMarginMm - w,
-                           panelHeightMm - bottomMarginMm - h));
-        box.size = mm2px(Vec(w, h));
-        setSvg(APP->window->loadSvg(asset::plugin(pluginInstance,
-            "res/kurkesmurfer-panel-logo.svg")));
-    }
-};
 #else
 inline app::SvgPanel* createThemedPanel(const std::string&,
                                         const std::string& darkPath) {

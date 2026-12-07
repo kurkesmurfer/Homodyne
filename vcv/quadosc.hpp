@@ -74,12 +74,15 @@ struct QuadoscWidget : ModuleWidget {
 #ifdef METAMODULE
         const float xLargeLeft = 12.19f, xMid = 20.32f, xLargeRight = 28.45f;
         const float xLeft = 8.13f, xRight = 32.51f;
-        const float yCv = 57.2f, yIo = 72.7f;
+        const float ySecondary = 40.2f, yCv = 57.2f, yIo = 72.7f, yNormal = 104.2f;
 #else
         const float panelW = 30.48f;
         const float xLargeLeft = 8.3f, xMid = 15.24f, xLargeRight = 22.18f;
         const float xLeft = 5.2f, xRight = 25.28f;
-        const float yCv = 68.2f, yIo = 82.7f;
+        const float ySecondary = homodyne::grid::SECONDARY_Y;
+        const float yCv = homodyne::grid::TERTIARY_Y;
+        const float yIo = homodyne::grid::IO_Y;
+        const float yNormal = homodyne::grid::NORMAL_Y;
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(
@@ -87,7 +90,7 @@ struct QuadoscWidget : ModuleWidget {
             asset::plugin(pluginInstance, "res/Quadosc.svg")));
 
 #ifndef METAMODULE
-        homodyne::addTitle(this, panelW * 0.5f, 5.6f, "Quadosc");
+        homodyne::addHeaderLockup(this, panelW, "Quadosc", 19.1f);
         homodyne::addSubtitle(this, panelW * 0.5f, 10.2f, "QUADRATURE OSCILLATOR");
 #endif
 
@@ -98,40 +101,42 @@ struct QuadoscWidget : ModuleWidget {
         homodyne::addKnobLabel(this, xLargeRight, 32.7f, "PHASE");
 #endif
 
-        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xLeft, 40.2f)), module, QuadoscModule::SYMM_PARAM));
-        addParam(createParamCentered<CKSS>(mm2px(Vec(xMid, 40.2f)), module, QuadoscModule::RANGE_PARAM));
-        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xRight, 40.2f)), module, QuadoscModule::TZFM_PARAM));
+        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xLeft, ySecondary)), module, QuadoscModule::SYMM_PARAM));
+        addParam(createParamCentered<CKSS>(mm2px(Vec(xMid, ySecondary)), module, QuadoscModule::RANGE_PARAM));
+        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xRight, ySecondary)), module, QuadoscModule::TZFM_PARAM));
 #ifndef METAMODULE
-        homodyne::addKnobLabel(this, xLeft, 44.9f, "SYMM");
-        homodyne::addKnobLabel(this, xMid, 44.9f, "L/A");
-        homodyne::addKnobLabel(this, xRight, 44.9f, "TZFM");
+        homodyne::addKnobLabel(this, xLeft, homodyne::grid::SECONDARY_LABEL_Y, "SYMM");
+        homodyne::addKnobLabel(this, xMid, homodyne::grid::SECONDARY_LABEL_Y, "L/A");
+        homodyne::addKnobLabel(this, xRight, homodyne::grid::SECONDARY_LABEL_Y, "TZFM");
 #endif
 
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xLeft, yCv)), module, QuadoscModule::FREQ_CV_INPUT));
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xMid, yCv)), module, QuadoscModule::PHASE_CV_INPUT));
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xRight, yCv)), module, QuadoscModule::TZFM_INPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 61.7f, "CV");
-        homodyne::addCvLabel(this, xLeft,  72.7f, "V/OCT");
-        homodyne::addCvLabel(this, xMid, 72.7f, "PHASE");
-        homodyne::addCvLabel(this, xRight, 72.7f, "TZFM");
+        homodyne::addSectionHeading(this, xMid, homodyne::grid::TERTIARY_HEADING_Y, "CV");
+        homodyne::addCvLabel(this, xLeft, homodyne::grid::TERTIARY_LABEL_Y, "V/OCT");
+        homodyne::addCvLabel(this, xMid, homodyne::grid::TERTIARY_LABEL_Y, "PHASE");
+        homodyne::addCvLabel(this, xRight, homodyne::grid::TERTIARY_LABEL_Y, "TZFM");
 #endif
 
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xLeft, yIo)), module, QuadoscModule::I_OUTPUT));
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xMid, yIo)), module, QuadoscModule::Q_OUTPUT));
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xRight, yIo)), module, QuadoscModule::PITCH_OUTPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 76.2f, "I / O");
-        homodyne::addIoLabel(this, xLeft,  87.2f, "I");
-        homodyne::addIoLabel(this, xMid, 87.2f, "Q");
-        homodyne::addIoLabel(this, xRight, 87.2f, "PITCH");
-        homodyne::addNormalHeading(this, xMid, 96.8f);
-        homodyne::addNormalLabel(this, 5.0f, 104.7f, "I");
-        homodyne::addNormalLabel(this, 15.24f, 109.2f, "TO DEMOD >");
-        homodyne::addNormalLabel(this, 25.5f, 104.7f, "Q");
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(8.3f, 104.2f)), module, QuadoscModule::BUS_I_LIGHT_RED));
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(22.18f, 104.2f)), module, QuadoscModule::BUS_Q_LIGHT_RED));
-        addChild(new homodyne::CornerMark(panelW, 128.5f, 0.70f, 3.21f, 4.f));
+        homodyne::addSectionHeading(this, xMid, homodyne::grid::IO_HEADING_Y, "I / O");
+        homodyne::addIoLabel(this, xLeft, homodyne::grid::IO_LABEL_Y, "I");
+        homodyne::addIoLabel(this, xMid, homodyne::grid::IO_LABEL_Y, "Q");
+        homodyne::addIoLabel(this, xRight, homodyne::grid::IO_LABEL_Y, "PITCH");
+        homodyne::addNormalHeading(this, xMid, homodyne::grid::NORMAL_HEADING_Y);
+        homodyne::addNormalLabel(this, 5.0f, 111.7f, "I");
+        homodyne::addNormalLabel(this, 15.24f, 116.2f, "TO DEMOD >");
+        homodyne::addNormalLabel(this, 25.5f, 111.7f, "Q");
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(8.3f, yNormal)), module, QuadoscModule::BUS_I_LIGHT_RED));
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(22.18f, yNormal)), module, QuadoscModule::BUS_Q_LIGHT_RED));
+        // The shared helper omits the wordmark when screw clearance is too
+        // narrow; it is never compressed to force a fit.
+        homodyne::addManufacturerWordmark(this, panelW);
 #endif
     }
 

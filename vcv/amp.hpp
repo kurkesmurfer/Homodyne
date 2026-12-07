@@ -65,12 +65,15 @@ struct AmpWidget : ModuleWidget {
 #ifdef METAMODULE
         const float xLeft = 15.24f, xMid = 25.40f, xRight = 35.56f;
         const float xIoLeft = 12.7f, xIoRight = 38.1f;
-        const float yCv = 58.2f, yIo = 74.2f;
+        const float ySecondary = 40.2f, yCv = 58.2f, yIo = 74.2f, yNormal = 104.2f;
 #else
         const float panelW = 40.64f;
         const float xLeft = 11.5f, xMid = 20.32f, xRight = 29.14f;
         const float xIoLeft = 7.2f, xIoRight = 33.44f;
-        const float yCv = 68.2f, yIo = 82.7f;
+        const float ySecondary = homodyne::grid::SECONDARY_Y;
+        const float yCv = homodyne::grid::TERTIARY_Y;
+        const float yIo = homodyne::grid::IO_Y;
+        const float yNormal = homodyne::grid::NORMAL_Y;
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(
@@ -78,7 +81,7 @@ struct AmpWidget : ModuleWidget {
             asset::plugin(pluginInstance, "res/Amp.svg")));
 
 #ifndef METAMODULE
-        homodyne::addTitle(this, panelW * 0.5f, 5.6f, "Amp");
+        homodyne::addHeaderLockup(this, panelW, "Amp", 10.5f);
         homodyne::addSubtitle(this, panelW * 0.5f, 10.2f, "INPUT AMPLIFIER");
 #endif
 
@@ -91,32 +94,32 @@ struct AmpWidget : ModuleWidget {
         homodyne::addKnobLabel(this, xRight, 32.7f, "GAIN");
 #endif
 
-        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xLeft, 40.20f)), module, AmpModule::GAIN_MOD_PARAM));
-        addParam(createParamCentered<CKSS>(mm2px(Vec(xRight, 40.20f)), module, AmpModule::COUPLE_PARAM));
+        addParam(createParamCentered<homodyne::HomodyneKnobSmall>(mm2px(Vec(xLeft, ySecondary)), module, AmpModule::GAIN_MOD_PARAM));
+        addParam(createParamCentered<CKSS>(mm2px(Vec(xRight, ySecondary)), module, AmpModule::COUPLE_PARAM));
 #ifndef METAMODULE
-        homodyne::addKnobLabel(this, xLeft, 44.9f, "GAIN MOD");
-        homodyne::addKnobLabel(this, xRight, 44.9f, "DC / AC");
+        homodyne::addKnobLabel(this, xLeft, homodyne::grid::SECONDARY_LABEL_Y, "GAIN MOD");
+        homodyne::addKnobLabel(this, xRight, homodyne::grid::SECONDARY_LABEL_Y, "DC / AC");
 #endif
 
         addInput(createInputCentered<homodyne::CvJack>(mm2px(Vec(xMid, yCv)), module, AmpModule::GAIN_CV_INPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 61.7f, "CV");
-        homodyne::addCvLabel(this, xMid, 72.7f, "GAIN");
+        homodyne::addSectionHeading(this, xMid, homodyne::grid::TERTIARY_HEADING_Y, "CV");
+        homodyne::addCvLabel(this, xMid, homodyne::grid::TERTIARY_LABEL_Y, "GAIN");
 #endif
 
         addInput(createInputCentered<homodyne::IoJack>(mm2px(Vec(xIoLeft, yIo)), module, AmpModule::IN_NEG_INPUT));
         addInput(createInputCentered<homodyne::IoJack>(mm2px(Vec(xMid, yIo)), module, AmpModule::IN_POS_INPUT));
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(xIoRight, yIo)), module, AmpModule::OUT_OUTPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, xMid, 76.2f, "I / O");
-        homodyne::addIoLabel(this, xIoLeft, 87.2f, "IN−");
-        homodyne::addIoLabel(this, xMid, 87.2f, "IN+");
-        homodyne::addIoLabel(this, xIoRight, 87.2f, "OUT");
-        homodyne::addNormalHeading(this, xMid, 96.8f);
-        homodyne::addNormalLabel(this, 8.0f, 104.7f, "PRE");
-        homodyne::addNormalLabel(this, 31.5f, 104.7f, "FILTER >");
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(xMid, 104.2f)), module, AmpModule::BUS_OUT_LIGHT_RED));
-        addChild(new homodyne::CornerMark(panelW, 128.5f, 0.70f, 3.21f, 4.f));
+        homodyne::addSectionHeading(this, xMid, homodyne::grid::IO_HEADING_Y, "I / O");
+        homodyne::addIoLabel(this, xIoLeft, homodyne::grid::IO_LABEL_Y, "IN−");
+        homodyne::addIoLabel(this, xMid, homodyne::grid::IO_LABEL_Y, "IN+");
+        homodyne::addIoLabel(this, xIoRight, homodyne::grid::IO_LABEL_Y, "OUT");
+        homodyne::addNormalHeading(this, xMid, homodyne::grid::NORMAL_HEADING_Y);
+        homodyne::addNormalLabel(this, 8.0f, 111.7f, "PRE");
+        homodyne::addNormalLabel(this, 31.5f, 111.7f, "FILTER >");
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(xMid, yNormal)), module, AmpModule::BUS_OUT_LIGHT_RED));
+        homodyne::addManufacturerWordmark(this, panelW);
 #endif
     }
 

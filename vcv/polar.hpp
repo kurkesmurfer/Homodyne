@@ -51,9 +51,12 @@ struct PolarModule : homodyne::HomodyneModule {
 struct PolarWidget : ModuleWidget {
     PolarWidget(engine::Module* module) {
 #ifdef METAMODULE
-        const float yIn = 33.1f, yOut = 49.1f;
+        const float yIn = 33.1f, yOut = 49.1f, yNormal = 104.2f;
 #else
-        const float yIn = 68.2f, yOut = 82.7f;
+        const float panelW = 20.32f;
+        const float yIn = homodyne::grid::TERTIARY_Y;
+        const float yOut = homodyne::grid::IO_Y;
+        const float yNormal = homodyne::grid::NORMAL_Y;
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(
@@ -61,29 +64,28 @@ struct PolarWidget : ModuleWidget {
             asset::plugin(pluginInstance, "res/Polar.svg")));
 
 #ifndef METAMODULE
-        homodyne::addTitle(this, 10.16f, 5.6f, "Polar");
-        homodyne::addSubtitle(this, 10.16f, 10.2f, "POLAR COMPUTER");
+        homodyne::addVerticalHeaderLockup(this, panelW, "Polar",
+                                          "POLAR COMPUTER");
 #endif
 
         addInput(createInputCentered<homodyne::IoJack>(mm2px(Vec(5.5, yIn)), module, PolarModule::I_INPUT));
         addInput(createInputCentered<homodyne::IoJack>(mm2px(Vec(14.82, yIn)), module, PolarModule::Q_INPUT));
 #ifndef METAMODULE
-        homodyne::addSectionHeading(this, 10.16f, 61.7f, "I / O");
-        homodyne::addIoLabel(this, 5.5f,  72.7f, "I");
-        homodyne::addIoLabel(this, 14.82f, 72.7f, "Q");
+        homodyne::addSectionHeading(this, 10.16f, homodyne::grid::TERTIARY_HEADING_Y, "I / O");
+        homodyne::addIoLabel(this, 5.5f, homodyne::grid::TERTIARY_LABEL_Y, "I");
+        homodyne::addIoLabel(this, 14.82f, homodyne::grid::TERTIARY_LABEL_Y, "Q");
 #endif
 
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(5.5, yOut)), module, PolarModule::MAG_OUTPUT));
         addOutput(createOutputCentered<homodyne::IoJack>(mm2px(Vec(14.82, yOut)), module, PolarModule::PHASE_OUTPUT));
 #ifndef METAMODULE
-        homodyne::addIoLabel(this, 5.5f,  87.2f, "MAG");
-        homodyne::addIoLabel(this, 14.82f, 87.2f, "PHASE");
-        homodyne::addNormalHeading(this, 10.16f, 96.8f);
-        homodyne::addNormalLabel(this, 10.16f, 100.5f, "< X\xE2\x80\xB2/Y\xE2\x80\xB2");
-        homodyne::addNormalLabel(this, 10.16f, 109.2f, "MAG/PH");
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(6.5f, 104.2f)), module, PolarModule::BUS_IN_LIGHT_RED));
-        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(13.8f, 104.2f)), module, PolarModule::BUS_OUT_LIGHT_RED));
-        addChild(new homodyne::CornerMark(20.32f, 128.5f, 0.70f, 3.21f, 4.f));
+        homodyne::addIoLabel(this, 5.5f, homodyne::grid::IO_LABEL_Y, "MAG");
+        homodyne::addIoLabel(this, 14.82f, homodyne::grid::IO_LABEL_Y, "PHASE");
+        homodyne::addNormalHeading(this, 10.16f, homodyne::grid::NORMAL_HEADING_Y);
+        homodyne::addNormalLabel(this, 10.16f, 107.5f, "< X\xE2\x80\xB2/Y\xE2\x80\xB2");
+        homodyne::addNormalLabel(this, 10.16f, 116.2f, "MAG/PH");
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(6.5f, yNormal)), module, PolarModule::BUS_IN_LIGHT_RED));
+        addChild(createLightCentered<MediumLight<homodyne::RedBlueLight>>(mm2px(Vec(13.8f, yNormal)), module, PolarModule::BUS_OUT_LIGHT_RED));
 #endif
     }
 
