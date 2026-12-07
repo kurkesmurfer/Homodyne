@@ -12,7 +12,7 @@
 #     that needs it, naming the variable to set;
 #   - writes only to build/, test/, the target folders and Rack's plugin
 #     folder (install targets).
-KURK_MK_VERSION := 1.0.1
+KURK_MK_VERSION := 1.0.2
 
 # ---- Locations (override in local.mk or the environment) --------------------
 TOOLCHAIN_DIR      ?= $(HOME)/Development/rack-plugin-toolchain
@@ -189,6 +189,11 @@ mm: mm-manifest mm-assets
 		-DTOOLCHAIN_BASE_DIR="$(TOOLCHAIN_BASE_DIR)" \
 		$(MM_CMAKE_FLAGS)
 	cmake --build metamodule/build
+	@# The firmware reads the version from the file name (<Name>-v<version>.mmplugin):
+	@# it shows it in the plugin list and orders several versions by it.
+	@out=metamodule/metamodule-plugins; \
+	if [ -f "$$out/$(SLUG).mmplugin" ]; then mv -f "$$out/$(SLUG).mmplugin" "$$out/$(SLUG)-v$(VERSION).mmplugin"; fi; \
+	ls -l "$$out/$(SLUG)-v$(VERSION).mmplugin"
 
 mm-clean:
 	rm -rf metamodule/build metamodule/metamodule-plugins
