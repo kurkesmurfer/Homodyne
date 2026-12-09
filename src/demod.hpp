@@ -79,11 +79,6 @@ struct DemodModule : homodyne::HomodyneModule {
 
 struct DemodWidget : ModuleWidget {
     DemodWidget(engine::Module* module) {
-#ifdef METAMODULE
-        const float xLeft = 15.24f, xRight = 35.56f;
-        const float x1 = 8.89f, x2 = 19.90f, x3 = 30.90f, x4 = 41.91f;
-        const float yCv = 50.2f, yIn = 68.2f, yOut = 82.7f, yNormal = 104.2f;
-#else
         const float panelW = 40.64f;
         const float xLeft = 11.5f, xMid = 20.32f, xRight = 29.14f;
         const float x1 = 5.4f, x2 = 15.35f, x3 = 25.29f, x4 = 35.24f;
@@ -91,6 +86,8 @@ struct DemodWidget : ModuleWidget {
         const float yIn = homodyne::grid::TERTIARY_Y;
         const float yOut = homodyne::grid::IO_Y;
         const float yNormal = homodyne::grid::NORMAL_Y;
+#ifdef METAMODULE
+        (void)panelW; (void)xMid; (void)yNormal;  // VCV-only: header, wordmark, bus row
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(

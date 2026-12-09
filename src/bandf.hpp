@@ -68,11 +68,6 @@ struct BandfModule : homodyne::HomodyneModule {
 
 struct BandfWidget : ModuleWidget {
     BandfWidget(engine::Module* module) {
-#ifdef METAMODULE
-        const float xLeft = 15.24f, xMid = 25.40f, xRight = 35.56f;
-        const float xIoLeft = 12.7f, xIoRight = 38.1f;
-        const float ySecondary = 38.2f, yCv = 58.2f, yIo = 74.2f, yNormal = 104.2f;
-#else
         const float panelW = 40.64f;
         const float xLeft = 11.5f, xMid = 20.32f, xRight = 29.14f;
         const float xIoLeft = 7.2f, xIoRight = 33.44f;
@@ -80,6 +75,8 @@ struct BandfWidget : ModuleWidget {
         const float yCv = homodyne::grid::TERTIARY_Y;
         const float yIo = homodyne::grid::IO_Y;
         const float yNormal = homodyne::grid::NORMAL_Y;
+#ifdef METAMODULE
+        (void)panelW; (void)yNormal;  // VCV-only: header, wordmark, bus row
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(

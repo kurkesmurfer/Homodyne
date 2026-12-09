@@ -50,13 +50,12 @@ struct PolarModule : homodyne::HomodyneModule {
 
 struct PolarWidget : ModuleWidget {
     PolarWidget(engine::Module* module) {
-#ifdef METAMODULE
-        const float yIn = 33.1f, yOut = 49.1f, yNormal = 104.2f;
-#else
         const float panelW = 20.32f;
         const float yIn = homodyne::grid::TERTIARY_Y;
         const float yOut = homodyne::grid::IO_Y;
         const float yNormal = homodyne::grid::NORMAL_Y;
+#ifdef METAMODULE
+        (void)panelW; (void)yNormal;  // VCV-only: header, wordmark, bus row
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(

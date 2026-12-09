@@ -56,6 +56,26 @@ inline std::shared_ptr<rack::window::Font> fontLabelBold() {
     return f;
 }
 
+// Qascade-derived five-lane vertical grid. Modules may assign different
+// functions to a lane, but controls and jacks should not drift off these
+// shared baselines.
+namespace grid {
+constexpr float PRIMARY_Y = 27.2f;
+constexpr float SECONDARY_Y = 48.2f;
+constexpr float TERTIARY_Y = 69.2f;
+constexpr float IO_Y = 90.2f;
+constexpr float NORMAL_Y = 111.2f;
+
+constexpr float PRIMARY_LABEL_Y = 32.7f;
+constexpr float SECONDARY_LABEL_Y = 52.9f;
+constexpr float TERTIARY_LABEL_Y = 73.7f;
+constexpr float IO_LABEL_Y = 94.7f;
+
+constexpr float TERTIARY_HEADING_Y = 59.1f;
+constexpr float IO_HEADING_Y = 80.1f;
+constexpr float NORMAL_HEADING_Y = 101.1f;
+}
+
 #ifndef METAMODULE
 struct ThemedPanel : app::SvgPanel {
     std::shared_ptr<window::Svg> lightSvg;
@@ -147,26 +167,6 @@ inline RotatedPanelText* addRotatedLabel(
     t->box.size = Vec(0, 0);
     w->addChild(t);
     return t;
-}
-
-// Qascade-derived five-lane vertical grid. Modules may assign different
-// functions to a lane, but controls and jacks should not drift off these
-// shared baselines.
-namespace grid {
-constexpr float PRIMARY_Y = 27.2f;
-constexpr float SECONDARY_Y = 48.2f;
-constexpr float TERTIARY_Y = 69.2f;
-constexpr float IO_Y = 90.2f;
-constexpr float NORMAL_Y = 111.2f;
-
-constexpr float PRIMARY_LABEL_Y = 32.7f;
-constexpr float SECONDARY_LABEL_Y = 52.9f;
-constexpr float TERTIARY_LABEL_Y = 73.7f;
-constexpr float IO_LABEL_Y = 94.7f;
-
-constexpr float TERTIARY_HEADING_Y = 59.1f;
-constexpr float IO_HEADING_Y = 80.1f;
-constexpr float NORMAL_HEADING_Y = 101.1f;
 }
 
 inline void addTitle(ModuleWidget* w, float xmm, float ymm, const std::string& text) {

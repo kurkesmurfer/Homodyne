@@ -71,11 +71,6 @@ struct QuadoscModule : homodyne::HomodyneModule {
 
 struct QuadoscWidget : ModuleWidget {
     QuadoscWidget(engine::Module* module) {
-#ifdef METAMODULE
-        const float xLargeLeft = 12.19f, xMid = 20.32f, xLargeRight = 28.45f;
-        const float xLeft = 8.13f, xRight = 32.51f;
-        const float ySecondary = 40.2f, yCv = 57.2f, yIo = 72.7f, yNormal = 104.2f;
-#else
         const float panelW = 30.48f;
         const float xLargeLeft = 8.3f, xMid = 15.24f, xLargeRight = 22.18f;
         const float xLeft = 5.2f, xRight = 25.28f;
@@ -83,6 +78,8 @@ struct QuadoscWidget : ModuleWidget {
         const float yCv = homodyne::grid::TERTIARY_Y;
         const float yIo = homodyne::grid::IO_Y;
         const float yNormal = homodyne::grid::NORMAL_Y;
+#ifdef METAMODULE
+        (void)panelW; (void)yNormal;  // VCV-only: header, wordmark, bus row
 #endif
         setModule(module);
         setPanel(homodyne::createThemedPanel(

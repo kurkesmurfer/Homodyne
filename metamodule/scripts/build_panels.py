@@ -2,68 +2,56 @@
 """
 Build MetaModule panel artwork for the Homodyne plugin set.
 
-Run this any time vcv/res/*.svg (background plate) or a widget's
-addTitle/addKnobLabel/addSectionHeading/addCvLabel/addIoLabel calls change --
-it regenerates metamodule/artwork/*.svg and metamodule/assets/*.png.
+The MetaModule panel is the VCV panel: run this whenever res/*-light.svg or a
+widget's homodyne::add*(...) label calls change. It regenerates
+metamodule/artwork/*.svg and metamodule/assets/*.png (+ component sprites).
 
 Why this exists
-----------------
-VCV panels in this plugin are near-blank plates: all title/subtitle/knob-label/
-section-heading/CV-label/IO-label text and the corner-mark logo are drawn at
-runtime via NanoVG (homodyne::addTitle etc. in vcv/paneltheme.hpp), guarded
-#ifndef METAMODULE, because MetaModule's plugin runtime has no live
-vector-drawing primitive at all: the firmware only composites a static
-background PNG plus a fixed catalog of interactive element sprites (knob/jack
-graphics that get rotated/swapped as bitmaps). Confirmed against
-metamodule/firmware/vcv_plugin/export/src/asset.cc, whose asset::plugin()
-rewrites a requested "res/X.svg" path to "<slug>/X.png" -- there is no
-runtime SVG or text rendering path on the plugin side at all.
+---------------
+VCV panels in this plugin are plates: the title, subtitle and every label are
+drawn at runtime with NanoVG (homodyne::addKnobLabel etc. in
+src/paneltheme.hpp), guarded #ifndef METAMODULE. The MetaModule firmware only
+composites a static background PNG plus sprites for the interactive parts, so
+for MetaModule the labels are baked into the PNG.
 
-So for MetaModule we bake every label into vector path outlines (via
-fontTools, no runtime font dependency at PNG-generation time) and assemble a
-self-contained artwork SVG per module: background plate + baked text +
-corner-mark logo. Those get rasterized to PNG at 47.44 DPI (MetaModule's
-fixed panel DPI, matching SvgToPng.py in metamodule-plugin-sdk/scripts) with
-cairosvg. Component graphics (knob/jack SVGs, which are pure vector already,
-no text) are rasterized the same way, unchanged.
+Nothing is copied by hand: for each module this script
+  1. takes the light VCV plate res/<Panel>-light.svg (MetaModule panels are
+     light), without the NORMAL CHAIN frame (the bus row is VCV only),
+  2. reads the widget constructor in src/<module>.hpp, evaluates its
+     `const float` layout values and the homodyne::grid constants, and bakes
+     every label call except the NORMAL CHAIN ones, in the same font, size,
+     spacing and (light-theme) colour as paneltheme.hpp,
+  3. rasterizes at the MetaModule's 47.44 DPI with 8x supersampling.
 
-Requires: pip install fontTools cairosvg Pillow (--break-system-packages if needed)
+Requires: pip install fontTools cairosvg Pillow
 """
 
+import codecs
+import io
+import math
 import os
 import re
-import io
+
 import cairosvg
 from PIL import Image
-from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.ttLib import TTFont
 
-# MetaModule's true panel resolution is tiny (~95x240px for a 10HP module),
-# which makes small baked label text look rough/grainy if rasterized directly
-# at 1x -- a single antialiasing pass over ~4px-tall glyphs has very few
-# samples to work with. Rendering at SUPERSAMPLE x resolution and downsampling
-# with a high-quality filter gives each final pixel many samples instead of
-# one, which is standard practice for shipping small raster text cleanly.
 SUPERSAMPLE = 8
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-HOMODYNE = os.path.normpath(os.path.join(HERE, "..", ".."))
-FONT_DIR = f"{HOMODYNE}/res/fonts"
-COMPONENTS_SRC = f"{HOMODYNE}/res/components"
-OUT_ARTWORK = f"{HOMODYNE}/metamodule/artwork"
-OUT_ASSETS = f"{HOMODYNE}/metamodule/assets"
-OUT_ASSETS_COMPONENTS = f"{HOMODYNE}/metamodule/assets/components"
-
 DPI = 47.44
 MM_PER_NVG_UNIT = 25.4 / 75.0  # Rack's SVG_DPI = 75 px/inch
 
-# ---- Bone palette (vcv/paneltheme.hpp) ----
-COLOR_TITLE = "#2b2520"
-COLOR_SUBTITLE = "#5f564d"
-COLOR_LABEL_PRIMARY = "#332d27"
-COLOR_LABEL_SECTION = "#675d53"
-COLOR_LABEL_CV = "#5d554d"
-COLOR_LABEL_IO = "#201c18"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+SRC = f"{ROOT}/src"
+RES = f"{ROOT}/res"
+FONT_DIR = f"{RES}/fonts"
+COMPONENTS_SRC = f"{RES}/components"
+OUT_ARTWORK = f"{ROOT}/metamodule/artwork"
+OUT_ASSETS = f"{ROOT}/metamodule/assets"
+OUT_ASSETS_COMPONENTS = f"{OUT_ASSETS}/components"
+
+MODULES = ["amp", "bandf", "quadosc", "demod", "hilbert", "polar"]
 
 FONTS = {
     "title": f"{FONT_DIR}/Fraunces-SemiBold.ttf",
@@ -72,75 +60,84 @@ FONTS = {
     "bold": f"{FONT_DIR}/BarlowCondensed-Bold.ttf",
 }
 
+# Light-theme colours: the *Light() variants in paneltheme.hpp.
+COLOR = {
+    "title": "#2b2520", "subtitle": "#5f564d", "primary": "#332d27",
+    "section": "#675d53", "cv": "#5d554d", "io": "#201c18",
+}
+
+# label call -> (font, NanoVG size, NanoVG letter spacing, colour); paneltheme.hpp
+STYLES = {
+    "addTitle":          ("title", 16.0, 0.4, "title"),
+    "addSubtitle":       ("medium", 7.0, 0.6, "subtitle"),
+    "addKnobLabel":      ("semibold", 7.5, 0.5, "primary"),
+    "addSectionHeading": ("semibold", 7.0, 0.7, "section"),
+    "addCvLabel":        ("semibold", 7.0, 0.5, "cv"),
+    "addIoLabel":        ("bold", 7.5, 0.5, "io"),
+}
+VCV_ONLY = {"addNormalHeading", "addNormalLabel"}   # bus row: no expander bus on MetaModule
+
+# ---------------------------------------------------------------- fonts / text
 _font_cache = {}
 
 
 def get_font(key):
     if key not in _font_cache:
         tt = TTFont(FONTS[key])
-        cmap = tt.getBestCmap()
-        glyf = tt.getGlyphSet()
         hhea = tt["hhea"]
-        upm = tt["head"].unitsPerEm
-        _font_cache[key] = dict(tt=tt, cmap=cmap, glyf=glyf,
-                                 ascent=hhea.ascent, descent=hhea.descent, upm=upm)
+        _font_cache[key] = dict(tt=tt, cmap=tt.getBestCmap(), glyf=tt.getGlyphSet(),
+                                ascent=hhea.ascent, descent=hhea.descent,
+                                upm=tt["head"].unitsPerEm)
     return _font_cache[key]
 
 
-# Substitutions for glyphs not present in a given font (none needed currently --
-# Fraunces-SemiBold and BarlowCondensed all contain U+00B0, U+2212, U+2032 --
-# kept as a safety net for future label text).
-FALLBACK = {
-    "−": "-",   # MINUS SIGN -> hyphen-minus
-    "′": "'",   # PRIME -> apostrophe
-}
+FALLBACK = {"−": "-", "′": "'"}
 
 
 def glyph_for(font, ch):
     cmap = font["cmap"]
-    cp = ord(ch)
-    if cp in cmap:
-        return cmap[cp]
+    if ord(ch) in cmap:
+        return cmap[ord(ch)]
     if ch in FALLBACK and ord(FALLBACK[ch]) in cmap:
         return cmap[ord(FALLBACK[ch])]
     return None
 
 
-def text_group(text, font_key, size_mm, letter_spacing_mm, color, cx_mm, cy_mm):
-    """Return an SVG <g> string with `text` baked to path outlines, centered
-    (both axes) at (cx_mm, cy_mm) -- matches NanoVG's NVG_ALIGN_CENTER|MIDDLE,
-    which is what PanelText (vcv/plugin.hpp) uses for every label."""
+def _layout(text, font_key, size_mm, letter_spacing_mm):
     font = get_font(font_key)
-    scale = size_mm / font["upm"]
+    # NanoVG (fontstash) sizes a font by its line height, ascender - descender
+    # (stbtt_ScaleForPixelHeight), not by its em: scale accordingly.
+    scale = size_mm / (font["ascent"] - font["descent"])
     ls_fu = letter_spacing_mm / scale if scale else 0.0
-
-    glyf = font["glyf"]
     hmtx = font["tt"]["hmtx"]
-
     advances, paths = [], []
     for ch in text:
-        gname = glyph_for(font, ch)
-        if gname is None:
-            adv = hmtx["space"][0] if "space" in hmtx.metrics else font["upm"] / 3
-            advances.append(adv)
+        g = glyph_for(font, ch)
+        if g is None:
+            advances.append(hmtx["space"][0] if "space" in hmtx.metrics else font["upm"] / 3)
             paths.append("")
             continue
-        adv, _ = hmtx[gname]
-        pen = SVGPathPen(glyf)
-        glyf[gname].draw(pen)
+        pen = SVGPathPen(font["glyf"])
+        font["glyf"][g].draw(pen)
         paths.append(pen.getCommands())
-        advances.append(adv)
+        advances.append(hmtx[g][0])
+    total_fu = sum(advances) + ls_fu * max(0, len(text) - 1)
+    return font, scale, ls_fu, advances, paths, total_fu
 
-    n = len(text)
-    total_fu = sum(advances) + ls_fu * max(0, n - 1)
-    start_x = -total_fu / 2.0
 
-    offset_mm = (font["ascent"] + font["descent"]) / 2.0 * scale
-    baseline_y = cy_mm + offset_mm
+def text_width_mm(text, font_key, size_mm, letter_spacing_mm):
+    _, scale, _, _, _, total_fu = _layout(text, font_key, size_mm, letter_spacing_mm)
+    return total_fu * scale
 
+
+def text_group(text, font_key, size_mm, letter_spacing_mm, color, cx_mm, cy_mm):
+    """`text` as path outlines, centred on both axes at (cx, cy): NanoVG's
+    NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE, which PanelText uses."""
+    font, scale, ls_fu, advances, paths, total_fu = _layout(text, font_key, size_mm, letter_spacing_mm)
+    baseline_y = cy_mm + (font["ascent"] + font["descent"]) / 2.0 * scale
     parts = [f'<g transform="translate({cx_mm:.4f},{baseline_y:.4f}) '
              f'scale({scale:.6f},{-scale:.6f})" fill="{color}">']
-    x = start_x
+    x = -total_fu / 2.0
     for d, adv in zip(paths, advances):
         if d:
             parts.append(f'<path transform="translate({x:.2f},0)" d="{d}"/>')
@@ -149,265 +146,192 @@ def text_group(text, font_key, size_mm, letter_spacing_mm, color, cx_mm, cy_mm):
     return "".join(parts)
 
 
-def title_group(text, cx, cy):
-    return text_group(text, "title", 16 * MM_PER_NVG_UNIT, 0.4 * MM_PER_NVG_UNIT,
-                       COLOR_TITLE, cx, cy)
+def styled(call, text, x, y):
+    font, size, spacing, col = STYLES[call]
+    return text_group(text, font, size * MM_PER_NVG_UNIT, spacing * MM_PER_NVG_UNIT,
+                      COLOR[col], x, y)
+
+# ---------------------------------------------------------------- source parsing
+NUM = re.compile(r"(?<![\w.])(\d+\.\d*|\.\d+|\d+)f\b")
 
 
-def subtitle_group(text, cx, cy):
-    return text_group(text, "medium", 7 * MM_PER_NVG_UNIT, 0.6 * MM_PER_NVG_UNIT,
-                       COLOR_SUBTITLE, cx, cy)
+def c_expr(expr, env):
+    e = NUM.sub(r"\1", expr.replace("homodyne::grid::", "").replace("M_PI", repr(math.pi)))
+    return float(eval(e, {"__builtins__": {}}, env))
 
 
-def knob_label_group(text, cx, cy):
-    return text_group(text, "semibold", 7.5 * MM_PER_NVG_UNIT, 0.5 * MM_PER_NVG_UNIT,
-                       COLOR_LABEL_PRIMARY, cx, cy)
+def c_string(lit):
+    body = lit[1:-1]
+    if "\\" in body:
+        return codecs.escape_decode(body.encode("utf-8"))[0].decode("utf-8")
+    return body
 
 
-def section_heading_group(text, cx, cy):
-    return text_group(text, "semibold", 7 * MM_PER_NVG_UNIT, 0.7 * MM_PER_NVG_UNIT,
-                       COLOR_LABEL_SECTION, cx, cy)
+def split_args(s):
+    out, depth, cur, q = [], 0, "", False
+    for ch in s:
+        if ch == '"' and not cur.endswith("\\"):
+            q = not q
+        if not q and ch in "([":
+            depth += 1
+        if not q and ch in ")]":
+            depth -= 1
+        if not q and depth == 0 and ch == ",":
+            out.append(cur.strip()); cur = ""
+            continue
+        cur += ch
+    out.append(cur.strip())
+    return out
 
 
-def cv_label_group(text, cx, cy):
-    return text_group(text, "semibold", 7 * MM_PER_NVG_UNIT, 0.5 * MM_PER_NVG_UNIT,
-                       COLOR_LABEL_CV, cx, cy)
+def drop_metamodule_branches(text):
+    """Keep what a VCV build compiles: drop `#ifdef METAMODULE` branches."""
+    out, stack = [], []
+    for line in text.split("\n"):
+        s = line.strip()
+        if s.startswith("#if"):
+            stack.append(s.startswith("#ifdef METAMODULE"))
+            continue
+        if s.startswith("#else"):
+            stack[-1] = not stack[-1] if stack[-1] in (True, False) else stack[-1]
+            continue
+        if s.startswith("#endif"):
+            stack.pop()
+            continue
+        if not any(stack):
+            out.append(line)
+    return "\n".join(out)
 
 
-def io_label_group(text, cx, cy):
-    return text_group(text, "bold", 7.5 * MM_PER_NVG_UNIT, 0.5 * MM_PER_NVG_UNIT,
-                       COLOR_LABEL_IO, cx, cy)
+def grid_constants():
+    text = open(f"{SRC}/paneltheme.hpp", encoding="utf-8").read()
+    block = re.search(r"namespace grid \{(.*?)\n\}", text, re.S).group(1)
+    env = {}
+    for name, expr in re.findall(r"constexpr float (\w+) = ([^;]+);", block):
+        env[name] = c_expr(expr, env)
+    return env
 
 
-# ---- canonical panel logo (loaded from vcv/res) ----
-def logo_inner():
-    path = os.path.join(HOMODYNE, "res", "kurkesmurfer-panel-logo.svg")
-    source = open(path, encoding="utf-8").read()
-    return re.search(r"<svg[^>]*>(.*)</svg>", source, re.DOTALL).group(1)
+def widget_ctor(module):
+    text = open(f"{SRC}/{module}.hpp", encoding="utf-8").read()
+    m = re.search(r"struct \w+Widget : ModuleWidget \{(.*?)\n\};", text, re.S)
+    if not m:
+        raise SystemExit(f"{module}.hpp: no ModuleWidget")
+    return drop_metamodule_branches(m.group(1))
 
 
-def corner_mark(panel_w, panel_h, uid, scale=0.70, right_margin=3.21, bottom_margin=4.0):
-    """Matches homodyne::CornerMark (vcv/paneltheme.hpp): a static SvgWidget
-    logo, excluded on METAMODULE and baked into the background art instead."""
-    w = 7.7286 * scale
-    h = 15.6286 * scale
-    x = panel_w - right_margin - w
-    y = panel_h - bottom_margin - h
-    # source viewBox is "0 -5 129 272" over a 5.41 x 10.94mm box
-    sx = w / 129.0
-    sy = h / 272.0
-    return (f'<g transform="translate({x:.4f},{y:.4f}) scale({sx:.6f},{sy:.6f}) translate(0,5)">'
-            + logo_inner() + "</g>")
+def panel_items(module, env):
+    """Label calls of one widget, as (call, args) with evaluated numbers."""
+    body = widget_ctor(module)
+    env = dict(env)
+    for decl in re.findall(r"const float ([^;]+);", body):
+        for part in split_args(decl):
+            name, expr = [p.strip() for p in part.split("=", 1)]
+            env[name] = c_expr(expr, env)
+    plate = re.search(r'"res/(\w+)-light\.svg"', body).group(1)
+    items = []
+    for call, args in re.findall(r"homodyne::(add\w+)\(this,\s*(.*?)\);", body, re.S):
+        a = split_args(args)
+        items.append((call, [c_string(x) if x.startswith('"') else c_expr(x, env) for x in a]))
+    return plate, env, items
+
+# ---------------------------------------------------------------- panel assembly
 
 
-def screws_and_dividers(w, h, dividers):
-    """Common background plate: fill + 4 corner screws + accent rects, as in
-    vcv/res/*.svg."""
-    parts = [f'<rect width="{w}" height="{h}" fill="#e7e4de"/>']
-    for cx, cy in [(3.000, 3.500), (w - 3.000, 3.500), (3.000, h - 3.500), (w - 3.000, h - 3.500)]:
-        parts.append(f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="1.5" fill="#aaa39a" '
-                      f'stroke="#70685f" stroke-width="0.4"/>')
-    for (x, y, dw, dh, fill, op) in dividers:
-        if fill == "#c13c36":
-            fill, op = "#a83232", 0.65
-        elif fill == "#50463c":
-            fill, op = "#9a9288", 0.7
-        parts.append(f'<rect x="{x}" y="{y}" width="{dw}" height="{dh}" fill="{fill}" opacity="{op}"/>')
+def header_lockup(panel_w, title, title_w):
+    mark_h = 5.2
+    mark_w = mark_h * (5.41 / 10.94)
+    gap = 1.2
+    left = (panel_w - (mark_w + gap + title_w)) * 0.5
+    return styled("addTitle", title, left + mark_w + gap + title_w * 0.5, 5.8)
+
+
+def vertical_header_lockup(panel_w, title, subtitle):
+    cx = panel_w * 0.5
+    parts = []
+    for call, text, y in (("addTitle", title, 18.2), ("addSubtitle", subtitle, 33.5)):
+        parts.append(f'<g transform="rotate(90 {cx:.4f} {y:.4f})">' + styled(call, text, cx, y) + "</g>")
     return "".join(parts)
 
 
-def panel_svg(w, h, body_svg):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" '
-            f'viewBox="0 0 {w} {h}">{body_svg}</svg>')
+def wordmark(panel_w):
+    size, spacing = 15.2 * MM_PER_NVG_UNIT, 0.75 * MM_PER_NVG_UNIT
+    width = text_width_mm("kurkesmurfer", "semibold", size, spacing)
+    space = text_width_mm(" ", "semibold", size, spacing)
+    if width + 2 * space > panel_w - 2 * 4.5:   # same rule as ManufacturerWordmark::draw
+        return ""
+    return text_group("kurkesmurfer", "semibold", size, spacing, COLOR["primary"], panel_w * 0.5, 125.0)
+
+
+def plate_svg(name, normal_heading_y):
+    src = open(f"{RES}/{name}-light.svg", encoding="utf-8").read()
+    w, h = [float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', src).groups()[:2]]
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", src, re.S).group(1)
+
+    def drop_normal_frame(m):
+        y = re.search(r'\by="([\d.]+)"', m.group(0))
+        return "" if y and float(y.group(1)) > normal_heading_y else m.group(0)
+    inner = re.sub(r'<rect[^>]*fill="none"[^>]*/>', drop_normal_frame, inner)
+    return w, h, inner
 
 
 def render_supersampled(svg_path, png_path, target_w, target_h):
-    """Rasterize at SUPERSAMPLE x target size, downsample with a high-quality
-    filter, and flatten to opaque RGB (no alpha fringe) before saving."""
-    raw = cairosvg.svg2png(url=svg_path,
-                            output_width=target_w * SUPERSAMPLE,
-                            output_height=target_h * SUPERSAMPLE)
+    raw = cairosvg.svg2png(url=svg_path, output_width=target_w * SUPERSAMPLE,
+                           output_height=target_h * SUPERSAMPLE)
     big = Image.open(io.BytesIO(raw)).convert("RGBA")
     small = big.resize((target_w, target_h), Image.LANCZOS)
-    flat = Image.new("RGB", small.size, (231, 228, 222))  # panel base color, safety net
+    flat = Image.new("RGB", small.size, (231, 228, 222))
     flat.paste(small, mask=small.split()[-1])
     flat.save(png_path)
 
 
-def write_and_render(slug, w, h, body):
-    svg = panel_svg(w, h, body)
-    svg_path = f"{OUT_ARTWORK}/{slug}.svg"
-    with open(svg_path, "w") as f:
-        f.write(svg)
-    png_path = f"{OUT_ASSETS}/{slug}.png"
-    out_w = round(w / 25.4 * DPI)
-    out_h = round(h / 25.4 * DPI)
+def build_module(module, grid):
+    plate, env, items = panel_items(module, grid)
+    w, h, inner = plate_svg(plate, grid["NORMAL_HEADING_Y"])
+    body = [inner]
+    for call, a in items:
+        if call in VCV_ONLY:
+            continue
+        if call == "addHeaderLockup":
+            body.append(header_lockup(a[0], a[1], a[2]))
+        elif call == "addVerticalHeaderLockup":
+            body.append(vertical_header_lockup(a[0], a[1], a[2]))
+        elif call == "addManufacturerWordmark":
+            body.append(wordmark(a[0]))
+        elif call in STYLES:
+            body.append(styled(call, a[2], a[0], a[1]))
+        else:
+            raise SystemExit(f"{module}.hpp: unknown label call homodyne::{call}")
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+           f'width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}">' + "".join(body) + "</svg>")
+    svg_path = f"{OUT_ARTWORK}/{plate}.svg"
+    open(svg_path, "w", encoding="utf-8").write(svg)
+    png_path = f"{OUT_ASSETS}/{plate}.png"
+    out_w, out_h = round(w / 25.4 * DPI), round(h / 25.4 * DPI)
     render_supersampled(svg_path, png_path, out_w, out_h)
-    print(f"{slug}: {w}x{h}mm -> {out_w}x{out_h}px  ({svg_path} -> {png_path})")
-
-
-def render_component_supersampled(svg_path, png_path, target_px):
-    """Like render_supersampled, but keeps alpha -- these are small sprites
-    (knob indicator, jack ring) composited over other art at runtime, not
-    full-bleed backgrounds, so they must stay transparent outside the shape."""
-    raw = cairosvg.svg2png(url=svg_path,
-                            output_width=target_px * SUPERSAMPLE,
-                            output_height=target_px * SUPERSAMPLE)
-    big = Image.open(io.BytesIO(raw)).convert("RGBA")
-    small = big.resize((target_px, target_px), Image.LANCZOS)
-    small.save(png_path)
+    n = sum(1 for c, _ in items if c not in VCV_ONLY)
+    print(f"{plate}: {w}x{h}mm -> {out_w}x{out_h}px, {n} label calls baked")
 
 
 def render_components():
-    """Component SVGs (knob/jack faces) have no text -- just supersample for
-    clean antialiasing of the circular edges/gradients at these tiny sizes."""
     os.makedirs(OUT_ASSETS_COMPONENTS, exist_ok=True)
     for name in ["knob-large-bg", "knob-large-fg", "knob-small-bg",
                  "knob-small-fg", "jack-cv", "jack-io"]:
         src = f"{COMPONENTS_SRC}/{name}.svg"
-        dst = f"{OUT_ASSETS_COMPONENTS}/{name}.png"
         mm = float(re.search(r'width="([0-9.]+)mm"', open(src).read()).group(1))
         px = round(mm / 25.4 * DPI)
-        render_component_supersampled(src, dst, px)
-        print(f"{name}: {mm}mm -> {px}px  ({src} -> {dst})")
+        raw = cairosvg.svg2png(url=src, output_width=px * SUPERSAMPLE, output_height=px * SUPERSAMPLE)
+        big = Image.open(io.BytesIO(raw)).convert("RGBA")
+        big.resize((px, px), Image.LANCZOS).save(f"{OUT_ASSETS_COMPONENTS}/{name}.png")
+        print(f"{name}: {mm}mm -> {px}px")
 
 
 def main():
     os.makedirs(OUT_ARTWORK, exist_ok=True)
     os.makedirs(OUT_ASSETS, exist_ok=True)
-
-    # ---- AMP (50.8 x 128.5mm) ----
-    w, h = 50.8, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (37.060, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (3.740, 46.200, 43.320, 0.13, "#50463c", 0.5),
-    ])
-    body += title_group("Amp", 25.4, 5.6)
-    body += subtitle_group("INPUT AMPLIFIER", 25.4, 10.2)
-    body += knob_label_group("PREAMP", 15.24, 32.7)
-    body += knob_label_group("GAIN", 35.56, 32.7)
-    body += knob_label_group("GAIN MOD", 15.24, 44.9)
-    body += knob_label_group("DC / AC", 35.56, 44.9)
-    body += section_heading_group("CV", 25.4, 51.7)
-    body += cv_label_group("GAIN", 25.40, 62.7)
-    body += section_heading_group("I / O", 25.4, 66.2)
-    body += io_label_group("IN−", 12.7, 78.7)
-    body += io_label_group("IN+", 25.4, 78.7)
-    body += io_label_group("OUT", 38.1, 78.7)
-    body += corner_mark(w, h, "amp")
-    write_and_render("Amp", w, h, body)
-
-    # ---- BANDF (50.8 x 128.5mm) ----
-    w, h = 50.8, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (37.060, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (3.740, 46.200, 43.320, 0.13, "#50463c", 0.5),
-    ])
-    body += title_group("Bandf", 25.4, 5.6)
-    body += subtitle_group("VARIABLE BANDWIDTH FILTER", 25.4, 10.2)
-    body += knob_label_group("CENTRE", 15.24, 32.7)
-    body += knob_label_group("WIDTH", 35.56, 32.7)
-    body += knob_label_group("RES", 25.40, 42.9)
-    body += section_heading_group("CV", 25.4, 51.7)
-    body += cv_label_group("CNTR", 12.7, 62.7)
-    body += cv_label_group("WIDTH", 25.4, 62.7)
-    body += cv_label_group("RES", 38.1, 62.7)
-    body += section_heading_group("I / O", 25.4, 66.2)
-    body += io_label_group("IN", 12.7, 78.7)
-    body += io_label_group("PING", 25.4, 78.7)
-    body += io_label_group("OUT", 38.1, 78.7)
-    body += corner_mark(w, h, "bandf")
-    write_and_render("Bandf", w, h, body)
-
-    # ---- QUADOSC (40.64 x 128.5mm) ----
-    w, h = 40.64, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 6.500, 0.27, "#c13c36", 0.7),
-        (30.400, 10.050, 6.500, 0.27, "#c13c36", 0.7),
-        (3.740, 40.500, 33.160, 0.13, "#50463c", 0.5),
-    ])
-    body += title_group("Quadosc", 20.32, 5.6)
-    body += subtitle_group("QUADRATURE OSCILLATOR", 20.32, 10.2)
-    body += knob_label_group("FREQ", 12.19, 32.7)
-    body += knob_label_group("PHASE", 28.45, 32.7)
-    body += knob_label_group("SYMM", 8.13, 44.9)
-    body += knob_label_group("LOW/AUD", 20.32, 44.9)
-    body += knob_label_group("TZFM", 32.51, 44.9)
-    body += section_heading_group("CV", 20.32, 51.0)
-    body += cv_label_group("V/OCT", 8.13, 61.7)
-    body += cv_label_group("PHASE", 20.32, 61.7)
-    body += cv_label_group("TZFM", 32.51, 61.7)
-    body += section_heading_group("I / O", 20.32, 66.5)
-    body += io_label_group("I", 8.13, 77.2)
-    body += io_label_group("Q", 20.32, 77.2)
-    body += io_label_group("PITCH", 32.51, 77.2)
-    body += corner_mark(w, h, "quadosc")
-    write_and_render("Quadosc", w, h, body)
-
-    # ---- DEMOD (50.8 x 128.5mm) ----
-    w, h = 50.8, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (37.060, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (3.740, 40.500, 43.320, 0.13, "#50463c", 0.5),
-    ])
-    body += title_group("Demod", 25.4, 5.6)
-    body += subtitle_group("QUADRATURE DEMODULATOR", 25.4, 10.2)
-    body += knob_label_group("CARRIER", 15.24, 32.7)
-    body += knob_label_group("TIME CONST", 35.56, 32.7)
-    body += section_heading_group("CV", 25.4, 43.7)
-    body += cv_label_group("CARRIER", 15.24, 54.7)
-    body += cv_label_group("TC", 35.56, 54.7)
-    body += section_heading_group("I / O", 25.4, 61.2)
-    body += io_label_group("X", 8.89, 72.7)
-    body += io_label_group("Y", 19.90, 72.7)
-    body += io_label_group("I", 30.90, 72.7)
-    body += io_label_group("Q", 41.91, 72.7)
-    body += io_label_group("X′", 8.89, 87.2)
-    body += io_label_group("Y′", 19.90, 87.2)
-    body += io_label_group("−", 30.90, 87.2)
-    body += io_label_group("+", 41.91, 87.2)
-    body += corner_mark(w, h, "demod")
-    write_and_render("Demod", w, h, body)
-
-    # ---- HILBERT (50.8 x 128.5mm) ----
-    w, h = 50.8, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-        (37.060, 10.050, 10.000, 0.27, "#c13c36", 0.7),
-    ])
-    body += title_group("Hilbert", 25.4, 5.6)
-    body += subtitle_group("90° PHASE SPLITTER", 25.4, 10.2)
-    body += knob_label_group("CENTER", 15.24, 32.7)
-    body += knob_label_group("SPREAD", 35.56, 32.7)
-    body += section_heading_group("CV", 25.4, 51.7)
-    body += cv_label_group("CENTER", 15.24, 62.7)
-    body += cv_label_group("SPREAD", 35.56, 62.7)
-    body += section_heading_group("I / O", 25.4, 66.2)
-    body += io_label_group("AUDIO", 25.40, 76.7)
-    body += io_label_group("0°", 15.24, 86.2)
-    body += io_label_group("90°", 35.56, 86.2)
-    body += corner_mark(w, h, "hilbert")
-    write_and_render("Hilbert", w, h, body)
-
-    # ---- POLAR (20.32 x 128.5mm) ----
-    w, h = 20.32, 128.5
-    body = screws_and_dividers(w, h, [
-        (3.740, 10.050, 1.500, 0.27, "#c13c36", 0.7),
-        (15.080, 10.050, 1.500, 0.27, "#c13c36", 0.7),
-    ])
-    body += title_group("Polar", 10.16, 5.6)
-    body += subtitle_group("POLAR COMPUTER", 10.16, 10.2)
-    body += section_heading_group("I / O", 10.16, 27.2)
-    body += io_label_group("I", 5.5, 37.6)
-    body += io_label_group("Q", 14.82, 37.6)
-    body += io_label_group("MAG", 5.5, 53.6)
-    body += io_label_group("PHASE", 14.82, 53.6)
-    body += corner_mark(w, h, "polar")
-    write_and_render("Polar", w, h, body)
-
+    grid = grid_constants()
+    for module in MODULES:
+        build_module(module, grid)
     render_components()
     print("Done.")
 
