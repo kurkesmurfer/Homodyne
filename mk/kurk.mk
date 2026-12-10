@@ -12,7 +12,7 @@
 #     that needs it, naming the variable to set;
 #   - writes only to build/, test/, the target folders and Rack's plugin
 #     folder (install targets).
-KURK_MK_VERSION := 1.0.3
+KURK_MK_VERSION := 1.1.0
 
 # ---- Locations (override in local.mk or the environment) --------------------
 TOOLCHAIN_DIR      ?= $(HOME)/Development/rack-plugin-toolchain
@@ -43,6 +43,7 @@ DAISY_FLASH_GOAL ?= program-dfu
 # $(call kurk-need,VAR): fail with a clear message when $(VAR) does not exist.
 kurk-need = @test -e "$($(1))" || { echo "$(1) not found: $($(1)) -- set it in local.mk or the environment" >&2; exit 1; }
 
+.PHONY: prerelease release smoke smoke-restore
 .PHONY: kurk-info sdk-versions test test-clean reinstall \
         cross toolchain toolchain-batch try-cross rack-check \
         panels panels-sync panels-check \
@@ -229,3 +230,35 @@ nt:
 
 # ---- Everything this repo supports -----------------------------------------------
 targets: dist $(filter mm daisy nt,$(KURK_TARGETS))
+
+# ---- Pre-release, smoke test, release (GitHub) -------------------------------------
+# make prerelease [RC=n]  tag v$(VERSION)-rc<next> on the pushed HEAD. With
+#                         .github/workflows/kurk-build.yml, GitHub builds every
+#                         target and creates the pre-release; without it (private
+#                         repos) everything is built here and uploaded with gh.
+# make smoke [TAG=..]     on any machine: fetch this platform's package, install,
+#                         start Rack with test/smoke.vcv, record PASS/FAIL.
+#                         Same as mk/fetch-test.sh $(SLUG) (works without a checkout).
+# make release [RC=n] [FAMILY=vcv|mm|nt|daisy]
+#                         only you decide. Per family: VCV goes out when its four
+#                         platforms have a PASS on that rc, MM/NT/Daisy each on
+#                         their own PASS; pending families are added to the same
+#                         release v$(VERSION) later (run make release again).
+#                         Asks you to type the version; publishes the SAME files.
+#                         All families of one version come from one rc.
+# SMOKE_PLATFORMS = every platform Peet tests on: Apple silicon Mac, Intel Mac
+# (2019 MBP), Linux (2015 MBP), Windows (VM / Boot Camp, Git Bash + gh).
+# Override in mk/targets.mk if a plugin needs otherwise.
+SMOKE_PLATFORMS ?= $(if $(filter vcv,$(KURK_TARGETS)),lin-x64 win-x64 mac-x64 mac-arm64) $(filter mm nt daisy,$(KURK_TARGETS))
+
+prerelease:
+	TOOLCHAIN_DIR="$(TOOLCHAIN_DIR)" bash mk/release.sh prerelease "$(SLUG)" "$(VERSION)" "$(KURK_TARGETS)" $(RC)
+
+release:
+	bash mk/release.sh release "$(SLUG)" "$(VERSION)" "$(SMOKE_PLATFORMS)" $(RC)
+
+smoke:
+	bash mk/fetch-test.sh "$(SLUG)" $(TAG)
+
+smoke-restore:
+	bash mk/fetch-test.sh "$(SLUG)" --restore

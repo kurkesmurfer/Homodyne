@@ -1,0 +1,214 @@
+# kurk-build.yml -- Kurkesmurfer standard CI (master: Plugins/Kurkesmurfer/templates/github).
+# Vendored into each plugin repo as .github/workflows/kurk-build.yml; replace, don't edit.
+#
+# Every push and pull request: build all targets in mk/targets.mk (KURK_TARGETS)
+# and keep the files as workflow artifacts (Actions tab, 30 days).
+# A pushed tag v<version>-rc<N>: additionally create a GitHub PRE-release with
+# every file plus SHA256SUMS. A pre-release is never final: `make release`
+# (run by a person, after the smoke tests passed) promotes it.
+name: kurk-build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*-rc*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  RACK_SDK_VERSION: 2.6.6
+  # MetaModule SDK commit (api-v2.3.0-4-g3ef315d, the local checkout).
+  MM_SDK_REF: 3ef315d7d003610e6fafb1d386a66a169057346a
+  ARM_GCC: 12.3.Rel1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.p.outputs.targets }}
+      slug: ${{ steps.p.outputs.slug }}
+      version: ${{ steps.p.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          targets=$(sed -n 's/^KURK_TARGETS *:\?= *//p' mk/targets.mk | head -1)
+          slug=$(python3 -c "import json;print(json.load(open('plugin.json'))['slug'])")
+          version=$(python3 -c "import json;print(json.load(open('plugin.json'))['version'])")
+          echo "targets=${targets:-vcv}" >> "$GITHUB_OUTPUT"
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "slug $slug  version $version  targets ${targets:-vcv}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag=${GITHUB_REF#refs/tags/}
+            [[ "$tag" == "v$version-rc"* ]] || { echo "::error::tag $tag does not match plugin.json version $version (expected v$version-rcN)"; exit 1; }
+          fi
+
+  vcv-lin-win:
+    needs: plan
+    if: contains(needs.plan.outputs.targets, 'vcv')
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/4ms/rack-plugin-toolchain-win-linux
+      options: --user root
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [lin-x64, win-x64]
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Build
+        run: |
+          export PLUGIN_DIR=$GITHUB_WORKSPACE
+          cd /home/build/rack-plugin-toolchain
+          make plugin-build-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vcv-${{ matrix.arch }}
+          path: /home/build/rack-plugin-toolchain/plugin-build/*.vcvplugin
+          if-no-files-found: error
+
+  vcv-mac:
+    needs: plan
+    if: contains(needs.plan.outputs.targets, 'vcv')
+    # GitHub's Mac runners are Apple silicon; the x64 build is cross-compiled.
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: mac-arm64, cross: arm64-apple-darwin }
+          - { arch: mac-x64,   cross: x86_64-apple-darwin }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Rack SDK
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-${{ matrix.arch }}.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: |
+          export RACK_DIR="$RUNNER_TEMP/Rack-SDK" CROSS_COMPILE=${{ matrix.cross }}
+          make -j3 dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vcv-${{ matrix.arch }}
+          path: dist/*.vcvplugin
+          if-no-files-found: error
+
+  mm:
+    needs: plan
+    if: contains(needs.plan.outputs.targets, 'mm')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        id: gcc
+        with: { release: '${{ env.ARM_GCC }}' }
+      - name: Tools and SDKs
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake
+          git clone -q https://github.com/4ms/metamodule-plugin-sdk "$RUNNER_TEMP/mm-sdk"
+          git -C "$RUNNER_TEMP/mm-sdk" checkout -q "$MM_SDK_REF"
+          git -C "$RUNNER_TEMP/mm-sdk" submodule update -q --init --recursive
+          # The root Makefile includes the Rack SDK's plugin.mk, also for `make mm`.
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-lin-x64.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: |
+          make mm RACK_DIR="$RUNNER_TEMP/Rack-SDK" \
+            METAMODULE_SDK_DIR="$RUNNER_TEMP/mm-sdk" \
+            TOOLCHAIN_BASE_DIR="$(dirname "$(which arm-none-eabi-gcc)")" \
+            MM_SDCARD_DIR="$RUNNER_TEMP/sdcard"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mm
+          path: metamodule/metamodule-plugins/*.mmplugin
+          if-no-files-found: error
+
+  nt:
+    needs: plan
+    if: contains(needs.plan.outputs.targets, 'nt')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with: { release: '${{ env.ARM_GCC }}' }
+      - name: SDKs
+        run: |
+          git clone -q --depth 1 https://github.com/expertsleepersltd/distingNT_API "$RUNNER_TEMP/nt-api"
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-lin-x64.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: |
+          make nt RACK_DIR="$RUNNER_TEMP/Rack-SDK" NT_API_PATH="$RUNNER_TEMP/nt-api" \
+            TOOLCHAIN_BASE_DIR="$(dirname "$(which arm-none-eabi-gcc)")"
+          # Standard: the NT plugin is built as distingnt/plugins/*.o (copy to the card's plug-ins folder).
+          mkdir -p out && cp distingnt/plugins/*.o out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nt
+          path: out/*.o
+          if-no-files-found: error
+
+  daisy:
+    needs: plan
+    if: contains(needs.plan.outputs.targets, 'daisy')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with: { release: '${{ env.ARM_GCC }}' }
+      - name: SDKs
+        run: |
+          git clone -q --recursive --depth 1 https://github.com/electro-smith/libDaisy "$RUNNER_TEMP/libDaisy"
+          git clone -q --depth 1 https://github.com/electro-smith/DaisySP "$RUNNER_TEMP/DaisySP"
+          make -s -C "$RUNNER_TEMP/libDaisy" -j4
+          make -s -C "$RUNNER_TEMP/DaisySP" -j4
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-lin-x64.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: |
+          make daisy RACK_DIR="$RUNNER_TEMP/Rack-SDK" \
+            LIBDAISY_DIR="$RUNNER_TEMP/libDaisy" DAISYSP_DIR="$RUNNER_TEMP/DaisySP" \
+            TOOLCHAIN_BASE_DIR="$(dirname "$(which arm-none-eabi-gcc)")"
+          mkdir -p out && for f in daisy/build/*.bin; do cp "$f" "out/${{ needs.plan.outputs.slug }}-${{ needs.plan.outputs.version }}-daisy-$(basename "$f")"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daisy
+          path: out/*.bin
+          if-no-files-found: error
+
+  prerelease:
+    needs: [plan, vcv-lin-win, vcv-mac, mm, nt, daisy]
+    # Run when every wanted job succeeded (skipped = target not declared).
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: art, merge-multiple: true }
+      - name: Create pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=${GITHUB_REF#refs/tags/}
+          cd art && sha256sum * > SHA256SUMS && cat SHA256SUMS
+          cat > ../notes.md <<NOTES
+          Pre-release built by CI from $GITHUB_SHA. Not a release: smoke test it first.
+
+          Smoke tests (written by fetch-test.sh; \`make release\` needs a PASS for every platform):
+          NOTES
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "${{ needs.plan.outputs.slug }} $tag" --notes-file ../notes.md *
