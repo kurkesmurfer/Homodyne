@@ -77,7 +77,7 @@ jobs:
     needs: plan
     if: contains(needs.plan.outputs.targets, 'vcv')
     # GitHub's Mac runners are Apple silicon; the x64 build is cross-compiled.
-    runs-on: macos-14
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
