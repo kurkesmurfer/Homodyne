@@ -6,8 +6,14 @@
 #
 #   <tag>        default: the newest pre-release of kurkesmurfer/<Slug> (REPO=owner/name overrides)
 #   --platform   lin-x64 win-x64 mac-x64 mac-arm64 (VCV, default: this machine), or mm nt daisy
-#   --dir        mm/nt/daisy: where to put the file (default: current folder), e.g. the SD card
+#   --dir        mm/nt/daisy: the SD card or folder (mm/nt default: the one mounted card
+#                that has metamodule-plugins/ resp. programs/plug-ins/; else current folder)
 #   --restore    VCV: put back the plugin version this script backed up last time, and stop
+#   --verdict    only record PASS/FAIL (e.g. after testing the card in the MetaModule later)
+#
+# MetaModule: puts <Slug>-v<ver>.mmplugin in metamodule-plugins/ (removing other versions
+# of that plugin), the repo's test/smoke-mm.yml as kurk-smoke/<Slug>-smoke.yml, then
+# ejects the card. Test on the module, then record the verdict (now or with --verdict).
 #
 # VCV: downloads the package for this platform, checks SHA256SUMS, backs up the installed
 # version, installs, then starts Rack with the repo's test/smoke.vcv (from that same tag).
@@ -18,13 +24,14 @@ set -euo pipefail
 die() { echo "fetch-test: $*" >&2; exit 1; }
 command -v gh >/dev/null || die "GitHub CLI (gh) not found: brew install gh, then gh auth login"
 
-slug="" tag="" platform="" dir="." restore=0
+slug="" tag="" platform="" dir="" restore=0 verdict_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --platform) platform="$2"; shift 2 ;;
     --dir) dir="$2"; shift 2 ;;
     --restore) restore=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    --verdict) verdict_only=1; shift ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) if [ -z "$slug" ]; then slug="$1"; elif [ -z "$tag" ]; then tag="$1"; else die "unexpected: $1"; fi; shift ;;
   esac
 done
@@ -76,6 +83,7 @@ fi
 echo "== $repo $tag on $platform"
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+if [ "$verdict_only" = 0 ]; then
 case "$platform" in
   lin-x64|win-x64|mac-x64|mac-arm64) pat="*-$platform.vcvplugin" ;;
   mm) pat="*.mmplugin" ;;
@@ -92,13 +100,37 @@ files=$(cd "$work" && ls | grep -v '^SHA256SUMS$')
 
 # ---- install / place ------------------------------------------------------------
 case "$platform" in
-  mm|nt|daisy)
-    mkdir -p "$dir"; for f in $files; do cp "$work/$f" "$dir/"; echo "placed $dir/$f"; done
-    case "$platform" in
-      mm) echo "Put it in metamodule-plugins/ on the card (one version per plugin), load the smoke patch." ;;
-      nt) echo "Put it in programs/plug-ins/ on the card." ;;
-      daisy) echo "Flash it (e.g. make daisy-flash equivalent / Daisy web programmer)." ;;
-    esac ;;
+  mm|nt)
+    sub=$([ "$platform" = mm ] && echo metamodule-plugins || echo programs/plug-ins)
+    if [ -z "$dir" ]; then
+      cards=""
+      for v in /Volumes/* /media/"$USER"/* /run/media/"$USER"/*; do
+        [ -d "$v/$sub" ] && cards="$cards$v
+"; done
+      n=$(printf '%s' "$cards" | grep -c . || true)
+      [ "$n" = 1 ] || die "found $n mounted cards with $sub/ -- insert the card or give --dir"
+      dir=$(printf '%s' "$cards" | head -1)
+    fi
+    dst="$dir/$sub"; mkdir -p "$dst"
+    for f in $files; do
+      if [ "$platform" = mm ]; then rm -f "$dst/$slug.mmplugin" "$dst/$slug"-v[0-9]*.mmplugin; fi
+      cp "$work/$f" "$dst/"; echo "placed $dst/$f"
+    done
+    if [ "$platform" = mm ]; then
+      if gh api "repos/$repo/contents/test/smoke-mm.yml?ref=$tag" -H "Accept: application/vnd.github.raw" > "$work/smoke-mm.yml" 2>/dev/null; then
+        mkdir -p "$dir/kurk-smoke"; cp "$work/smoke-mm.yml" "$dir/kurk-smoke/$slug-smoke.yml"
+        echo "placed $dir/kurk-smoke/$slug-smoke.yml"
+      else echo "note: no test/smoke-mm.yml in $repo at $tag -- load a patch by hand"; fi
+    fi
+    sync
+    case "$(uname -s)" in
+      Darwin) diskutil eject "$dir" >/dev/null && echo "card ejected" || echo "eject the card yourself" ;;
+      *) echo "unmount the card before removing it" ;;
+    esac
+    echo "Now test on the module. Record the result here, or later with: fetch-test.sh $slug $tag --platform $platform --verdict" ;;
+  daisy)
+    dir=${dir:-.}; mkdir -p "$dir"; for f in $files; do cp "$work/$f" "$dir/"; echo "placed $dir/$f"; done
+    echo "Flash it (Daisy web programmer or dfu-util)." ;;
   *)
     [ "$platform" = "$host" ] || die "$platform package can't run on this $host machine"
     [ -d "$plugdir" ] || die "Rack plugin folder not found: $plugdir (start Rack once)"
@@ -130,6 +162,8 @@ case "$platform" in
       read -r -p "press Enter when done " _
     fi ;;
 esac
+
+fi
 
 # ---- verdict ------------------------------------------------------------------------
 while :; do read -r -p "smoke test $platform: [p]ass, [f]ail or [s]kip? " v; case "$v" in p|f|s) break;; esac; done
