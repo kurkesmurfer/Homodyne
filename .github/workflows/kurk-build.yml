@@ -21,6 +21,10 @@ env:
   MM_SDK_REF: 3ef315d7d003610e6fafb1d386a66a169057346a
   ARM_GCC: 12.3.Rel1
 
+concurrency:
+  group: kurk-build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 defaults:
   run:
     shell: bash
@@ -75,30 +79,33 @@ jobs:
 
   vcv-mac:
     needs: plan
-    if: contains(needs.plan.outputs.targets, 'vcv')
-    # GitHub's Mac runners are Apple silicon; the x64 build is cross-compiled.
+    # Mac runners are scarce: build them for rc tags and manual runs, not every
+    # push, and make both Mac packages in ONE job, so a build waits for a single
+    # runner. GitHub's Mac runners are Apple silicon; x64 is cross-compiled.
+    if: >-
+      contains(needs.plan.outputs.targets, 'vcv') &&
+      (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: mac-arm64, cross: arm64-apple-darwin }
-          - { arch: mac-x64,   cross: x86_64-apple-darwin }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - name: Rack SDK
+      - name: Build mac-arm64 and mac-x64
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-${{ matrix.arch }}.zip"
-          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
-      - name: Build
-        run: |
-          export RACK_DIR="$RUNNER_TEMP/Rack-SDK" CROSS_COMPILE=${{ matrix.cross }}
-          make -j3 dist
+          mkdir -p out
+          for arch in mac-arm64 mac-x64; do
+            case $arch in mac-arm64) cross=arm64-apple-darwin ;; mac-x64) cross=x86_64-apple-darwin ;; esac
+            curl -sSfL -o "$RUNNER_TEMP/sdk-$arch.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-$arch.zip"
+            mkdir -p "$RUNNER_TEMP/$arch" && unzip -q "$RUNNER_TEMP/sdk-$arch.zip" -d "$RUNNER_TEMP/$arch"
+            export RACK_DIR="$RUNNER_TEMP/$arch/Rack-SDK" CROSS_COMPILE=$cross
+            make clean >/dev/null
+            make -j3 dist
+            cp dist/*-$arch.vcvplugin out/
+          done
+          ls -l out
       - uses: actions/upload-artifact@v4
         with:
-          name: vcv-${{ matrix.arch }}
-          path: dist/*.vcvplugin
+          name: vcv-mac
+          path: out/*.vcvplugin
           if-no-files-found: error
 
   mm:
@@ -190,15 +197,23 @@ jobs:
   prerelease:
     needs: [plan, vcv-lin-win, vcv-mac, mm, nt, daisy]
     # Run when every wanted job succeeded (skipped = target not declared).
-    if: >-
-      always() && startsWith(github.ref, 'refs/tags/v') &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    # Never publish an incomplete set: the check step below counts the files.
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with: { path: art, merge-multiple: true }
+      - name: Check that every declared target is there
+        run: |
+          t=" ${{ needs.plan.outputs.targets }} "; miss=""
+          ls -l art || true
+          if [[ "$t" == *" vcv "* ]]; then for a in lin-x64 win-x64 mac-x64 mac-arm64; do ls art/*-$a.vcvplugin >/dev/null 2>&1 || miss="$miss $a"; done; fi
+          if [[ "$t" == *" mm "* ]]; then ls art/*.mmplugin >/dev/null 2>&1 || miss="$miss mm"; fi
+          if [[ "$t" == *" nt "* ]]; then ls art/*.o >/dev/null 2>&1 || miss="$miss nt"; fi
+          if [[ "$t" == *" daisy "* ]]; then ls art/*.bin >/dev/null 2>&1 || miss="$miss daisy"; fi
+          if [ -n "$miss" ]; then echo "::error::missing builds:$miss -- no pre-release. Use 'Re-run failed jobs' on this run."; exit 1; fi
       - name: Create pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -210,5 +225,10 @@ jobs:
 
           Smoke tests (written by fetch-test.sh; \`make release\` needs a PASS for every platform):
           NOTES
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "${{ needs.plan.outputs.slug }} $tag" --notes-file ../notes.md *
+          # A re-run after a failed job finds the release already there: refresh its files.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber *
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "${{ needs.plan.outputs.slug }} $tag" --notes-file ../notes.md *
+          fi
