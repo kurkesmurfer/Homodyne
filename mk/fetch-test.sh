@@ -58,9 +58,14 @@ rack_exe() {
   for c in "/Applications/VCV Rack 2 Pro.app/Contents/MacOS/Rack" \
            "/Applications/VCV Rack 2 Free.app/Contents/MacOS/Rack" \
            "$HOME/Rack2Pro/Rack" "$HOME/Rack2Free/Rack" \
+           "${RACK_SYSTEM_DIR:-/nonexistent}/Rack" \
+           "$HOME/.local/share/VCV/Rack2Pro/Rack" "$HOME/.local/share/VCV/Rack2Free/Rack" \
+           /opt/VCV/Rack2Pro/Rack /opt/VCV/Rack2Free/Rack /usr/share/VCV/Rack2Pro/Rack \
+           /opt/Rack2Pro/Rack /opt/Rack2Free/Rack \
            /c/Program\ Files/VCV/Rack2*/Rack.exe; do
     [ -x "$c" ] && { echo "$c"; return; }
   done
+  command -v Rack 2>/dev/null && return
   return 1
 }
 

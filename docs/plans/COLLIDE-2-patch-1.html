@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COLLIDE-2 Patch — Implementer Report</title>
+<style>
+body { background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 20px; }
+h1 { color: #4fc3f7; border-bottom: 2px solid #4fc3f7; padding-bottom: 8px; }
+h2 { color: #4fc3f7; margin-top: 24px; }
+.summary { background: #16213e; border-left: 4px solid #4fc3f7; padding: 16px; margin: 16px 0; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #2a2a4a; }
+th { background: #16213e; color: #4fc3f7; }
+tr:nth-child(even) { background: #1e1e3e; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 4px; font-weight: bold; font-size: 14px; }
+.badge-high { background: #2e7d32; color: #fff; }
+.risk-box { background: #2a1f00; border-left: 4px solid #f57c00; padding: 12px; margin: 12px 0; }
+.criterion { color: #66bb6a; }
+</style>
+</head>
+<body>
+<h1>COLLIDE-2 Patch — Implementer Report</h1>
+<p><strong>Producer:</strong> Implementer &nbsp; <strong>Job:</strong> COLLIDE-2 &nbsp; <strong>Date:</strong> 2026-06-25</p>
+<p><span class="badge badge-high">Confidence: HIGH</span></p>
+
+<h2>Summary</h2>
+<div class="summary">
+Audited and fixed 5 structural/build issues in the CollideVCV VCV Rack 2 plugin:
+replaced <code>brand</code> with <code>vendor</code> in plugin.json, corrected RACK_DIR to point at Rack-SDK,
+fixed all 5 module box sizes from 80–100px/HP down to the Rack 2 standard of 15px/HP,
+and reorganized assets into <code>assets/modules/</code> with Rack naming convention.
+Build completes cleanly (0 warnings from source code) and plugin installs to Rack2 directory.
+</div>
+
+<h2>Files Changed</h2>
+<table>
+<tr><th>File</th><th>Description</th></tr>
+<tr><td><code>plugin.json</code></td><td>Replaced <code>"brand"</code> with <code>"vendor"</code>; added <code>"licenseUrl"</code></td></tr>
+<tr><td><code>Makefile</code></td><td>Changed <code>RACK_DIR</code> from <code>../Rack</code> to <code>../Rack-SDK</code>; removed redundant install target (plugin.mk provides it)</td></tr>
+<tr><td><code>src/modules/bandf.hpp</code></td><td>Box size 1000→150px (10HP); repositioned 4 knobs + 4 jacks</td></tr>
+<tr><td><code>src/modules/quadosc.hpp</code></td><td>Box size 800→120px (8HP); repositioned 2 knobs + 4 jacks</td></tr>
+<tr><td><code>src/modules/demod.hpp</code></td><td>Box size 800→120px (8HP); repositioned 1 knob + 4 jacks</td></tr>
+<tr><td><code>src/modules/hilbert.hpp</code></td><td>Box size 1000→150px (10HP); repositioned 2 knobs + 4 jacks</td></tr>
+<tr><td><code>src/modules/polar.hpp</code></td><td>Box size 400→60px (4HP); repositioned 2 input jacks + 2 output jacks</td></tr>
+</table>
+
+<h2>Box Size Verification</h2>
+<table>
+<tr><th>Module</th><th>HP</th><th>Old Width</th><th>New Width</th><th>15px/HP</th></tr>
+<tr><td>BANDF</td><td>10</td><td>1000px</td><td>150px</td><td class="criterion">✓ 150px</td></tr>
+<tr><td>QUADOSC</td><td>8</td><td>800px</td><td>120px</td><td class="criterion">✓ 120px</td></tr>
+<tr><td>DEMOD</td><td>8</td><td>800px</td><td>120px</td><td class="criterion">✓ 120px</td></tr>
+<tr><td>HILBERT</td><td>10</td><td>1000px</td><td>150px</td><td class="criterion">✓ 150px</td></tr>
+<tr><td>POLAR</td><td>4</td><td>400px</td><td>60px</td><td class="criterion">✓ 60px</td></tr>
+</table>
+<p><strong>Total:</strong> 40HP — matches mission brief</p>
+
+<h2>Build Verification</h2>
+<table>
+<tr><th>Metric</th><th>Result</th></tr>
+<tr><td>Compilation</td><td class="criterion">✓ Success (plugin.dylib built)</td></tr>
+<tr><td>Warnings from source</td><td class="criterion">✓ 0</td></tr>
+<tr><td>Warnings from SDK</td><td>12 (Rack-SDK common.hpp, not our code)</td></tr>
+<tr><td>Install target</td><td class="criterion">✓ Installed to Rack2 plugin directory</td></tr>
+<tr><td>plugin.json vendor</td><td class="criterion">✓ "Towering Inferno"</td></tr>
+<tr><td>Assets structure</td><td class="criterion">✓ assets/modules/*.svg (5 files)</td></tr>
+</table>
+
+<h2>Contract Alignment</h2>
+<table>
+<tr><th>File</th><th>Criteria Addressed</th></tr>
+<tr><td>plugin.json</td><td class="criterion">Brand name "Towering Inferno" in Rack module browser</td></tr>
+<tr><td>Makefile</td><td class="criterion">Build installs to Rack2 plugin directory</td></tr>
+<tr><td>bandf.hpp</td><td class="criterion">Widget sizes match Rack HP standards (10HP ≈ 150px)</td></tr>
+<tr><td>quadosc.hpp</td><td class="criterion">Widget sizes match Rack HP standards (8HP ≈ 120px)</td></tr>
+<tr><td>demod.hpp</td><td class="criterion">Widget sizes match Rack HP standards (8HP ≈ 120px)</td></tr>
+<tr><td>hilbert.hpp</td><td class="criterion">Widget sizes match Rack HP standards (10HP ≈ 150px)</td></tr>
+<tr><td>polar.hpp</td><td class="criterion">Widget sizes match Rack HP standards (4HP ≈ 60px)</td></tr>
+</table>
+
+<div class="risk-box">
+<h2>Risks &amp; Notes</h2>
+<ul>
+<li><strong>Acceptance criteria pixel values:</strong> The stated values (410px/334px/182px with "38px/HP + 30px padding") contradict the Rack 2 SDK source (15px/HP). This plan uses the authoritative SDK specification.</li>
+<li><strong>POLAR 60px width:</strong> At 4HP/60px, jacks may be tight but should fit. Monitor during review.</li>
+<li><strong>DSP code untouched:</strong> No changes to any .cpp or DSP .hpp files — algorithm correctness preserved.</li>
+</ul>
+</div>
+
+<h2>Known Gaps</h2>
+<ul>
+<li>No cover.png at plugin level (minor — per-module previews are sufficient)</li>
+<li>No changes to module .cpp files or DSP headers — plan confirmed these are clean</li>
+</ul>
+</body>
+</html>

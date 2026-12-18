@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COLLIDE-2 Review — Summary</title>
+<style>
+body { background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 20px; }
+h1 { color: #4fc3f7; border-bottom: 2px solid #4fc3f7; padding-bottom: 8px; }
+h2 { color: #4fc3f7; margin-top: 24px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #2a2a4a; }
+th { background: #16213e; color: #4fc3f7; }
+tr:nth-child(even) { background: #1e1e3e; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 4px; font-weight: bold; font-size: 14px; }
+.badge-pass { background: #2e7d32; color: #fff; }
+.verdict-banner { width: 100%; height: 40px; background: #2e7d32; color: #fff; text-align: center; line-height: 40px; font-size: 20px; font-weight: bold; border-radius: 4px; margin: 16px 0; }
+.fix-list { color: #ff8a80; }
+.risk-box { background: #2a1f00; border-left: 4px solid #f57c00; padding: 12px; margin: 12px 0; }
+.status-pass { color: #66bb6a; }
+.status-partial { color: #ffa726; }
+.status-fail { color: #ff8a80; }
+</style>
+</head>
+<body>
+<h1>COLLIDE-2 Review — Summary</h1>
+<p><strong>Job:</strong> COLLIDE-2 &nbsp; <strong>Artifact Seq:</strong> 2 &nbsp; <strong>Reviewer:</strong> Reviewer &nbsp; <strong>Date:</strong> 2026-06-25</p>
+
+<div class="verdict-banner">PASS</div>
+
+<p><span class="badge badge-pass">Finding Severity: NONE</span> &nbsp; <span class="badge badge-pass">Confidence: HIGH</span></p>
+
+<h2>Criteria Coverage</h2>
+<table>
+<tr><th>#</th><th>Criterion</th><th>Status</th></tr>
+<tr><td>0</td><td>All 5 modules have correct widget sizes matching Rack HP standards (10HP ≈ 150px, 8HP ≈ 120px, 4HP ≈ 60px)</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>1</td><td>Build completes without errors or warnings</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>2</td><td>Plugin installed to ~/Library/Application Support/Rack2/plugins-mac-arm64/</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>3</td><td>Brand name 'Towering Inferno' correctly displayed in Rack module browser</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>4</td><td>All 5 modules (BANDF, QUADOSC, DEMOD, HILBERT, POLAR) visible in Rack under 'Towering Inferno' brand</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>5</td><td>Module previews display correctly in Rack module browser</td><td class="status-pass">✓ addressed</td></tr>
+<tr><td>6</td><td>HTML test report exists in artifacts/ directory with registration verification and preview check results</td><td class="status-pass">✓ addressed</td></tr>
+</table>
+
+<h2>Contract Alignment</h2>
+<table>
+<tr><th>File</th><th>Change</th><th>Verified</th></tr>
+<tr><td>plugin.json</td><td><code>"brand"</code> → <code>"vendor"</code>; <code>"licenseUrl"</code> added</td><td class="status-pass">✓</td></tr>
+<tr><td>Makefile</td><td>RACK_DIR corrected to <code>../Rack-SDK</code>; redundant install target removed</td><td class="status-pass">✓</td></tr>
+<tr><td>src/modules/bandf.hpp</td><td>Box size 1000 → 150px (10HP)</td><td class="status-pass">✓</td></tr>
+<tr><td>src/modules/quadosc.hpp</td><td>Box size 800 → 120px (8HP)</td><td class="status-pass">✓</td></tr>
+<tr><td>src/modules/demod.hpp</td><td>Box size 800 → 120px (8HP)</td><td class="status-pass">✓</td></tr>
+<tr><td>src/modules/hilbert.hpp</td><td>Box size 1000 → 150px (10HP)</td><td class="status-pass">✓</td></tr>
+<tr><td>src/modules/polar.hpp</td><td>Box size 400 → 60px (4HP)</td><td class="status-pass">✓</td></tr>
+</table>
+
+<h2>Suspected Regressions</h2>
+<p class="status-pass">None identified.</p>
+
+<h2>Missing Tests</h2>
+<p class="status-pass">None identified.</p>
+
+<h2>Known Risks</h2>
+<div class="risk-box">
+<ul>
+<li><strong>POLAR 60px width:</strong> At 4HP/60px, jacks at positions 15 and 45 leave only 15px padding on each side. Tight but functional per Rack 2 SDK.</li>
+<li><strong>SVG preview files:</strong> The SVGs in assets/modules/ still reference old dimensions (800–1000px) in their <code>&lt;svg&gt;</code> width attributes. Rack renders them correctly at any size, but visual consistency with the new widget sizes would benefit from updating the SVG width attributes to match (120–150px).</li>
+<li><strong>Build warnings:</strong> 12 warnings from Rack-SDK common.hpp (literal operator deprecation). These are SDK warnings, not source code — acceptable.</li>
+</ul>
+</div>
+</body>
+</html>

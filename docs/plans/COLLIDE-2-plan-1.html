@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+body { background:#1a1a2e; color:#e0e0e0; font-family:monospace; padding:20px; }
+h1 { color:#4fc3f7; border-bottom:2px solid #4fc3f7; padding-bottom:8px; }
+h2 { color:#4fc3f7; margin-top:24px; }
+h3 { color:#80deea; }
+table { width:100%; border-collapse:collapse; margin:12px 0; }
+th, td { padding:8px 12px; text-align:left; border-bottom:1px solid #333; }
+th { background:#16213e; color:#4fc3f7; }
+tr:nth-child(even) { background:#1a1a3e; }
+.badge { display:inline-block; padding:4px 12px; border-radius:4px; font-weight:bold; }
+.badge-high { background:#2e7d32; color:#fff; }
+.badge-medium { background:#f57c00; color:#fff; }
+.badge-low { background:#c62828; color:#fff; }
+.verdict-pass { background:#2e7d32; color:#fff; padding:8px 16px; display:inline-block; border-radius:4px; }
+.verdict-fail { background:#c62828; color:#fff; padding:8px 16px; display:inline-block; border-radius:4px; }
+.warning { background:#fff3e0; border-left:4px solid #f57c00; padding:8px 12px; margin:8px 0; }
+.code { background:#0d1117; padding:12px; overflow-x:auto; font-size:13px; margin:8px 0; }
+pre { margin:0; }
+</style>
+</head>
+<body>
+
+<h1>COLLIDE-2 Plan — Audit &amp; Fix</h1>
+<p><strong>Job:</strong> COLLIDE-2 &mdash; Revive CollideVCV VCV Rack 2 plugin</p>
+<p><strong>Producer:</strong> Architect</p>
+<p><strong>Date:</strong> 2026-06-25</p>
+
+<h2>Executive Summary</h2>
+<p>Audit of the CollideVCV codebase (<code>/Users/peet/Development/Collide/CollideVCV/</code>) against the COLLIDE-2 mission brief and Rack 2 SDK specifications reveals <strong>5 critical issues</strong> preventing successful build, installation, and Rack 2 product placement. The DSP algorithm code is sound; all fixes are structural/build-level.</p>
+
+<div class="warning">
+<strong>NOTE:</strong> The acceptance criteria states "10HP &asymp; 410px, 8HP &asymp; 334px, 4HP &asymp; 182px" with "38px/HP + 30px padding." However, the Rack 2 SDK (<code>Rack-SDK/include/app/common.hpp</code>) definitively specifies <code>RACK_GRID_WIDTH = 15</code> (15px per HP). The acceptance criteria values appear to be from a different Rack version or specification. <strong>This plan follows the authoritative Rack 2 SDK source.</strong>
+</div>
+
+<h2>Issues Found</h2>
+
+<table>
+<tr><th>#</th><th>Severity</th><th>File</th><th>Issue</th></tr>
+<tr><td>1</td><td><span class="badge badge-low">BLOCKING</span></td><td>plugin.json</td><td>Missing <code>"vendor"</code> field; uses <code>"brand"</code> instead. Rack 2 requires <code>"vendor"</code> for product placement.</td></tr>
+<tr><td>2</td><td><span class="badge badge-low">BLOCKING</span></td><td>Makefile</td><td><code>RACK_DIR ?= ../Rack</code> points to non-existent directory. SDK is at <code>~/Development/Rack-SDK/</code>.</td></tr>
+<tr><td>3</td><td><span class="badge badge-low">BLOCKING</span></td><td>5x modules/*.hpp</td><td>All widget <code>box.size</code> widths massively oversized. Rack 2 uses 15px/HP, not ~80-100px/HP.</td></tr>
+<tr><td>4</td><td><span class="badge badge-medium">BLOCKING</span></td><td>assets/</td><td>Module preview SVGs in root <code>assets/</code> instead of required <code>assets/modules/</code>.</td></tr>
+<tr><td>5</td><td><span class="badge badge-medium">MINOR</span></td><td>assets/</td><td>No <code>cover.png</code> for plugin browser. Only per-module PNGs exist.</td></tr>
+</table>
+
+<h2>File-by-File Fix Plan</h2>
+
+<h3>File 1: <code>plugin.json</code></h3>
+<p><strong>Issue:</strong> Uses <code>"brand"</code> key but Rack 2 requires <code>"vendor"</code> for product placement under the vendor name in the module browser.</p>
+<p><strong>Fix:</strong> Replace <code>"brand": "Towering Inferno"</code> with <code>"vendor": "Towering Inferno"</code>. Add <code>"licenseUrl"</code> for completeness.</p>
+
+<div class="code"><pre>{
+	"slug": "CollideVCV",
+	"name": "Collide",
+	"vendor": "Towering Inferno",
+	"version": "2.0.0",
+	"license": "GPL-3.0-or-later",
+	"licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html",
+	"author": "Peet van Tooren",
+	"modules": [
+			{ "slug": "bandf", "name": "BANDF" },
+			{ "slug": "quadosc", "name": "QUADOSC" },
+			{ "slug": "demod", "name": "DEMOD" },
+			{ "slug": "hilbert", "name": "HILBERT" },
+			{ "slug": "polar", "name": "POLAR" }
+	]
+}</pre></div>
+
+<h3>File 2: <code>Makefile</code></h3>
+<p><strong>Issue:</strong> <code>RACK_DIR ?= ../Rack</code> resolves to <code>~/Development/Rack/</code> which does not exist. Rack SDK is at <code>~/Development/Rack-SDK/</code>.</p>
+<p><strong>Fix:</strong> Change to <code>RACK_DIR ?= ../Rack-SDK</code>. Add <code>install:</code> target to place plugin in Rack 2 plugin directory.</p>
+
+<div class="code"><pre>RACK_DIR ?= ../Rack-SDK
+
+SOURCES += src/plugin.cpp
+SOURCES += $(wildcard src/modules/*.cpp)
+
+DISTRIBUTABLES += assets
+
+include $(RACK_DIR)/plugin.mk
+
+# Install to Rack 2 plugin directory
+INSTALL_DIR ?= $(HOME)/Library/Application Support/Rack2/plugins-mac-arm64
+
+install: $(DISTRIBUTABLES)
+	mkdir -p $(INSTALL_DIR)/CollideVCV
+	cp -r $(DISTRIBUTABLES:%=$(PWD)/%) $(INSTALL_DIR)/CollideVCV/</pre></div>
+
+<h3>Files 3&ndash;7: Module Widget <code>box.size</code> Corrections</h3>
+<p><strong>Rack 2 HP standard:</strong> <code>RACK_GRID_WIDTH = 15</code> (15px per HP). Module widths must be factors of 15.</p>
+
+<table>
+<tr><th>Module</th><th>HP</th><th>Current Width</th><th>Correct Width</th><th>File</th></tr>
+<tr><td>BANDF</td><td>10HP</td><td>1000px</td><td><strong>150px</strong></td><td>bandf.hpp</td></tr>
+<tr><td>QUADOSC</td><td>8HP</td><td>800px</td><td><strong>120px</strong></td><td>quadosc.hpp</td></tr>
+<tr><td>DEMOD</td><td>8HP</td><td>800px</td><td><strong>120px</strong></td><td>demod.hpp</td></tr>
+<tr><td>HILBERT</td><td>10HP</td><td>1000px</td><td><strong>150px</strong></td><td>hilbert.hpp</td></tr>
+<tr><td>POLAR</td><td>4HP</td><td>400px</td><td><strong>60px</strong></td><td>polar.hpp</td></tr>
+</table>
+
+<p><strong>Total:</strong> 10 + 8 + 8 + 10 + 4 = 40HP &mdash; matches mission brief.</p>
+<p><strong>Note:</strong> The acceptance criteria values (410px, 334px, 182px) are <strong>incorrect</strong> per Rack 2 SDK. The Implementer should use 15px/HP (150px, 120px, 60px). If Rack 2 product placement requires minimum widths, use the smallest factor-of-15 value that displays correctly.</p>
+
+<h4>3a: <code>src/modules/bandf.hpp</code></h4>
+<div class="code"><pre>// Change:
+box.size = Vec(1000, 400);
+// To:
+box.size = Vec(150, 380);</pre></div>
+<p>Also fix child widget positions to fit within 150px width. Current children span 250&ndash;800px — all outside the module box. Reposition to fit 150px module.</p>
+
+<h4>3b: <code>src/modules/quadosc.hpp</code></h4>
+<div class="code"><pre>// Change:
+box.size = Vec(800, 400);
+// To:
+box.size = Vec(120, 380);</pre></div>
+
+<h4>3c: <code>src/modules/demod.hpp</code></h4>
+<div class="code"><pre>// Change:
+box.size = Vec(800, 400);
+// To:
+box.size = Vec(120, 380);</pre></div>
+
+<h4>3d: <code>src/modules/hilbert.hpp</code></h4>
+<div class="code"><pre>// Change:
+box.size = Vec(1000, 400);
+// To:
+box.size = Vec(150, 380);</pre></div>
+
+<h4>3e: <code>src/modules/polar.hpp</code></h4>
+<div class="code"><pre>// Change:
+box.size = Vec(400, 400);
+// To:
+box.size = Vec(60, 380);</pre></div>
+
+<h3>File 8: Assets Reorganization</h3>
+<p><strong>Issue:</strong> Rack 2 expects module preview SVGs at <code>assets/modules/&lt;module_slug&gt;.svg</code>. Currently all SVGs are in <code>assets/</code> root.</p>
+<p><strong>Fix:</strong> Create <code>assets/modules/</code> directory. Move SVGs with correct naming:</p>
+
+<table>
+<tr><th>Current Path</th><th>&rarr;</th><th>Target Path</th></tr>
+<tr><td><code>assets/bandf_widget.svg</code></td><td>&rarr;</td><td><code>assets/modules/bandf.svg</code></td></tr>
+<tr><td><code>assets/quadosc_widget.svg</code></td><td>&rarr;</td><td><code>assets/modules/quadosc.svg</code></td></tr>
+<tr><td><code>assets/demod_widget.svg</code></td><td>&rarr;</td><td><code>assets/modules/demod.svg</code></td></tr>
+<tr><td><code>assets/hilbert_widget.svg</code></td><td>&rarr;</td><td><code>assets/modules/hilbert.svg</code></td></tr>
+<tr><td><code>assets/polar_widget.svg</code></td><td>&rarr;</td><td><code>assets/modules/polar.svg</code></td></tr>
+</table>
+
+<p>The <code>DISTRIBUTABLES += assets</code> line in the Makefile already distributes the entire <code>assets/</code> tree, including subdirectories.</p>
+
+<h2>Acceptance Criteria Gap Analysis</h2>
+
+<table>
+<tr><th>Criterion</th><th>Status</th><th>Notes</th></tr>
+<tr><td>All 5 modules have correct widget sizes matching Rack HP standards</td><td><span class="badge badge-medium">NEEDS CLARIFICATION</span></td><td>Acceptance criteria values (410px/334px/182px) contradict Rack 2 SDK (15px/HP). Plan uses 15px/HP per SDK source.</td></tr>
+<tr><td>Build completes without errors or warnings</td><td><span class="badge badge-medium">WILL FIX</span></td><td>Fix RACK_DIR path; ensure Rack-SDK exists at build time.</td></tr>
+<tr><td>Plugin installed to Rack2 plugin directory</td><td><span class="badge badge-medium">WILL FIX</span></td><td>Add <code>install:</code> target to Makefile.</td></tr>
+<tr><td>Brand name &ldquo;Towering Inferno&rdquo; displayed in Rack</td><td><span class="badge badge-medium">WILL FIX</span></td><td>Replace <code>&quot;brand&quot;</code> with <code>&quot;vendor&quot;</code> in plugin.json.</td></tr>
+<tr><td>All 5 modules visible under &ldquo;Towering Inferno&rdquo;</td><td><span class="badge badge-medium">WILL FIX</span></td><td>Follows from vendor fix above.</td></tr>
+<tr><td>Module previews display correctly</td><td><span class="badge badge-medium">WILL FIX</span></td><td>Move SVGs to <code>assets/modules/</code>.</td></tr>
+<tr><td>HTML test report in artifacts/</td><td><span class="badge badge-low">OUT OF SCOPE</span></td><td>Reviewer task — not Architect responsibility.</td></tr>
+</table>
+
+<h2>Risks</h2>
+
+<table>
+<tr><th>Risk</th><th>Mitigation</th></tr>
+<tr><td>Rack SDK not found at <code>~/Development/Rack-SDK/</code> on reviewer&rsquo;s machine</td><td>Use <code>?</code> default in Makefile; document required path. Check Rack location before build.</td></tr>
+<tr><td>Widget children (knobs, jacks) positioned outside new 150px/120px/60px boxes</td><td>Reposition all child widgets to fit within module width. Use relative positioning from module left edge.</td></tr>
+<tr><td>60px width for POLAR (4HP) may be too narrow for visible jacks</td><td>4HP is Rack&rsquo;s minimum standard module width. If jacks don&rsquo;t fit, bump to 6HP (90px) with note.</td></tr>
+<tr><td>Acceptance criteria pixel values are wrong per Rack 2 SDK</td><td>Flag for human review. Use authoritative SDK specification (15px/HP).</td></tr>
+<tr><td>SVG preview files may have wrong dimensions for small module previews</td><td>SVGs are vector &mdash; scale independent. Should display correctly at any size.</td></tr>
+</table>
+
+<h2>Confidence: <span class="badge badge-high">HIGH</span></h2>
+<p>All issues are well-understood with clear fixes. DSP algorithm code is untouched. The only uncertainty is whether the acceptance criteria pixel values should be overridden in favor of the Rack 2 SDK specification.</p>
+
+<h2>Next Agent: Implementer</h2>
+<p>Fixes required: plugin.json (vendor field), Makefile (RACK_DIR + install target), 5x module .hpp files (box.size), assets reorganization (SVG move).</p>
+
+</body>
+</html>

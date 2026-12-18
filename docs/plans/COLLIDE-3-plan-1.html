@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>COLLIDE-3 Plan — Architect Review</title>
+<style>
+body { font-family: monospace; background: #1a1a1a; color: #e0e0e0; padding: 20px; }
+h1 { color: #4fc3f7; }
+h2 { color: #81c784; margin-top: 24px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+th { background: #333; }
+.pass { color: #81c784; }
+.fail { color: #ef5350; }
+.warn { color: #ffb74d; }
+code { background: #333; padding: 2px 6px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>COLLIDE-3 Plan — Architect Review</h1>
+<p><strong>Job:</strong> Collide-3 — Fix VCV Rack plugin source files, generate panel SVGs, build and install.</p>
+<p><strong>Project:</strong> <code>~/Development/Collide/</code></p>
+<p><strong>Target:</strong> VCV Rack 2 plugin under vendor "Towering Inferno", 5 modules.</p>
+
+<h2>Audit Results</h2>
+<table>
+<tr><th>File</th><th>Issue</th><th>Severity</th></tr>
+<tr>
+  <td><code>vcv/hilbert.hpp</code></td>
+  <td>Self-include: <code>#include "hilbert.hpp"</code> should be <code>#include "../dsp/hilbert.hpp"</code></td>
+  <td class="fail">FAIL — won't compile</td>
+</tr>
+<tr>
+  <td><code>vcv/polar.hpp</code></td>
+  <td>Self-include: <code>#include "polar.hpp"</code> should be <code>#include "../dsp/polar.hpp"</code></td>
+  <td class="fail">FAIL — won't compile</td>
+</tr>
+<tr>
+  <td><code>vcv/hilbert.cpp</code></td>
+  <td>Accesses <code>hilbert.sections[i]</code> but <code>sections</code> is private in <code>dsp/hilbert.hpp</code></td>
+  <td class="fail">FAIL — compile error</td>
+</tr>
+<tr>
+  <td><code>vcv/bandf.hpp</code></td>
+  <td><code>#include "svf.hpp"</code> works via Makefile <code>-I../dsp</code> but should use explicit path for clarity</td>
+  <td class="warn">WARN — cosmetic</td>
+</tr>
+<tr>
+  <td><code>vcv/quadosc.hpp</code></td>
+  <td><code>#include "quadosc.hpp"</code> works via Makefile <code>-I../dsp</code> but should use explicit path</td>
+  <td class="warn">WARN — cosmetic</td>
+</tr>
+<tr>
+  <td><code>vcv/demod.hpp</code></td>
+  <td><code>#include "quadosc.hpp"</code> and <code>#include "svf.hpp"</code> work via Makefile <code>-I../dsp</code> but should use explicit paths</td>
+  <td class="warn">WARN — cosmetic</td>
+</tr>
+<tr>
+  <td><code>vcv/res/</code></td>
+  <td>Empty directory — all 5 widgets reference non-existent SVGs (<code>res/Bandf.svg</code>, etc.)</td>
+  <td class="fail">FAIL — invisible module</td>
+</tr>
+<tr>
+  <td><code>vcv/plugin.json</code></td>
+  <td>Slugs match <code>createModel&lt;&gt;()</code> strings: Bandf, Quadosc, Demod, Hilbert, Polar — all correct</td>
+  <td class="pass">OK</td>
+</tr>
+<tr>
+  <td><code>vcv/plugin.json</code></td>
+  <td>Uses <code>"vendor": "Towering Inferno"</code> — correct (not "brand")</td>
+  <td class="pass">OK</td>
+</tr>
+<tr>
+  <td><code>vcv/plugin.cpp</code></td>
+  <td>Uses <code>createModel&lt;&gt;()</code> pattern — correct (no manual Model subclass)</td>
+  <td class="pass">OK</td>
+</tr>
+<tr>
+  <td><code>vcv/Makefile</code></td>
+  <td><code>RACK_DIR ?= ../../Rack-SDK</code> — correct relative path</td>
+  <td class="pass">OK</td>
+</tr>
+</table>
+
+<h2>Plan</h2>
+
+<h3>Step 1: Fix Include Paths</h3>
+<p>Update all <code>#include "xxx.hpp"</code> in <code>vcv/</code> headers to use <code>#include "../dsp/xxx.hpp"</code> for shared DSP headers. This makes paths explicit and doesn't depend on Makefile <code>-I</code> flags.</p>
+
+<h3>Step 2: Fix hilbert.sections Private Access</h3>
+<p>Option A: Add a public <code>setSpread(float spread)</code> method to <code>dsp/hilbert.hpp</code> that applies spread to all section corners internally.</p>
+<p>Option B: Make <code>sections</code> public in <code>dsp/hilbert.hpp</code> (less clean but simpler).</p>
+<p><strong>Recommendation:</strong> Option A — add <code>void setSpread(float sampleRate, float cutoffHz, float spread)</code> to the <code>Hilbert</code> struct. This encapsulates the spread logic inside the DSP core.</p>
+
+<h3>Step 3: Generate Panel SVGs</h3>
+<p>Create 5 placeholder SVGs in <code>vcv/res/</code>:</p>
+<table>
+<tr><th>Module</th><th>HP</th><th>Width</th><th>SVG</th></tr>
+<tr><td>BANDF</td><td>10HP</td><td>50.8mm</td><td><code>res/Bandf.svg</code></td></tr>
+<tr><td>QUADOSC</td><td>8HP</td><td>40.64mm</td><td><code>res/Quadosc.svg</code></td></tr>
+<tr><td>DEMOD</td><td>8HP</td><td>40.64mm</td><td><code>res/Demod.svg</code></td></tr>
+<tr><td>HILBERT</td><td>10HP</td><td>50.8mm</td><td><code>res/Hilbert.svg</code></td></tr>
+<tr><td>POLAR</td><td>4HP</td><td>20.32mm</td><td><code>res/Polar.svg</code></td></tr>
+</table>
+<p>All SVGs: 128.5mm tall (standard Rack panel height), dark background color, module name label.</p>
+
+<h3>Step 4: Build and Install</h3>
+<p>From <code>vcv/</code>: run <code>make clean && make</code>. Verify zero errors. Run <code>make install</code>. Verify plugin installed to <code>~/Library/Application Support/Rack2/plugins-mac-arm64/</code>.</p>
+
+<h3>Step 5: Verify in VCV Rack</h3>
+<p>Launch Rack, open module browser, verify all 5 modules appear under "Towering Inferno" vendor. Verify module previews render (not black rectangles).</p>
+
+<h2>Acceptance Criteria</h2>
+<table>
+<tr><th>#</th><th>Criterion</th><th>Status</th></tr>
+<tr><td>1</td><td>All source files compile without errors</td><td>— to verify</td></tr>
+<tr><td>2</td><td>All 5 panel SVGs exist in <code>vcv/res/</code></td><td>— to verify</td></tr>
+<tr><td>3</td><td>Plugin installs to Rack2 plugin directory</td><td>— to verify</td></tr>
+<tr><td>4</td><td>All 5 modules visible in Rack under "Towering Inferno"</td><td>— to verify</td></tr>
+<tr><td>5</td><td>Module previews render correctly</td><td>— to verify</td></tr>
+</table>
+
+</body>
+</html>

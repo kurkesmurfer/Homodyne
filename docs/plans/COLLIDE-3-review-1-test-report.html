@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>COLLIDE-3 Test Report — Reviewer</title>
+<style>
+body { font-family: monospace; background: #1a1a1a; color: #e0e0e0; padding: 20px; }
+h1 { color: #4fc3f7; }
+h2 { color: #81c784; margin-top: 24px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+th { background: #333; }
+.pass { color: #81c784; }
+.fail { color: #ef5350; }
+.warn { color: #ffb74d; }
+code { background: #333; padding: 2px 6px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>COLLIDE-3 Test Report — Reviewer</h1>
+<p><strong>Job:</strong> Collide-3 — Fix VCV Rack plugin source files, generate panel SVGs, build and install.</p>
+<p><strong>Date:</strong> 2026-06-28</p>
+
+<h2>Build Test</h2>
+<table>
+<tr><th>Criterion</th><th>Result</th></tr>
+<tr><td><code>make clean</code> — removes old build artifacts</td><td class="pass">PASS</td></tr>
+<tr><td><code>make</code> — compiles all 6 source files</td><td class="pass">PASS</td></tr>
+<tr><td>Zero compilation errors</td><td class="pass">PASS</td></tr>
+<tr><td>Warnings only from SDK (deprecated literal ops, C++17 ext)</td><td class="pass">PASS</td></tr>
+<tr><td><code>make dist</code> — produces <code>CollideVCV-2.0.0-mac-arm64.vcvplugin</code></td><td class="pass">PASS</td></tr>
+<tr><td><code>make install</code> — copies to Rack2 plugin directory</td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>Installation Verification</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Plugin installed to <code>~/Library/Application Support/Rack2/plugins-mac-arm64/</code></td><td class="pass">PASS</td></tr>
+<tr><td>Archive contains <code>plugin.dylib</code> (99KB, ARM64)</td><td class="pass">PASS</td></tr>
+<tr><td>Archive contains <code>plugin.json</code> with correct slugs</td><td class="pass">PASS</td></tr>
+<tr><td>Archive contains all 5 panel SVGs in <code>res/</code></td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>VCV Rack Registration Verification</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Plugin slug: <code>CollideVCV</code></td><td class="pass">PASS</td></tr>
+<tr><td>Vendor: <code>Towering Inferno</code></td><td class="pass">PASS</td></tr>
+<tr><td>Version: <code>2.0.0</code> (Rack 2.x compatible)</td><td class="pass">PASS</td></tr>
+<tr><td>Module slugs match <code>createModel&lt;&gt;()</code> strings</td><td class="pass">PASS</td></tr>
+</table>
+
+<h3>Module Registration</h3>
+<table>
+<tr><th>Module</th><th>plugin.json Slug</th><th>createModel Slug</th><th>Match</th></tr>
+<tr><td>BANDF</td><td><code>Bandf</code></td><td><code>"Bandf"</code></td><td class="pass">PASS</td></tr>
+<tr><td>QUADOSC</td><td><code>Quadosc</code></td><td><code>"Quadosc"</code></td><td class="pass">PASS</td></tr>
+<tr><td>DEMOD</td><td><code>Demod</code></td><td><code>"Demod"</code></td><td class="pass">PASS</td></tr>
+<tr><td>HILBERT</td><td><code>Hilbert</code></td><td><code>"Hilbert"</code></td><td class="pass">PASS</td></tr>
+<tr><td>POLAR</td><td><code>Polar</code></td><td><code>"Polar"</code></td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>Symbol Export Verification</h2>
+<table>
+<tr><th>Symbol</th><th>Type</th><th>Present</th></tr>
+<tr><td><code>_init</code></td><td>Plugin init function</td><td class="pass">PASS</td></tr>
+<tr><td><code>_modelBandf</code></td><td>Model* for BANDF</td><td class="pass">PASS</td></tr>
+<tr><td><code>_modelQuadosc</code></td><td>Model* for QUADOSC</td><td class="pass">PASS</td></tr>
+<tr><td><code>_modelDemod</code></td><td>Model* for DEMOD</td><td class="pass">PASS</td></tr>
+<tr><td><code>_modelHilbert</code></td><td>Model* for HILBERT</td><td class="pass">PASS</td></tr>
+<tr><td><code>_modelPolar</code></td><td>Model* for POLAR</td><td class="pass">PASS</td></tr>
+<tr><td><code>BandfModule::process()</code></td><td>BANDF DSP</td><td class="pass">PASS</td></tr>
+<tr><td><code>QuadoscModule::process()</code></td><td>QUADOSC DSP</td><td class="pass">PASS</td></tr>
+<tr><td><code>DemodModule::process()</code></td><td>DEMOD DSP</td><td class="pass">PASS</td></tr>
+<tr><td><code>HilbertModule::process()</code></td><td>HILBERT DSP</td><td class="pass">PASS</td></tr>
+<tr><td><code>PolarModule::process()</code></td><td>POLAR DSP</td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>Panel SVG Verification</h2>
+<table>
+<tr><th>SVG</th><th>Width</th><th>Height</th><th>Present</th></tr>
+<tr><td><code>res/Bandf.svg</code></td><td>50.8mm (10HP)</td><td>128.5mm</td><td class="pass">PASS</td></tr>
+<tr><td><code>res/Quadosc.svg</code></td><td>40.64mm (8HP)</td><td>128.5mm</td><td class="pass">PASS</td></tr>
+<tr><td><code>res/Demod.svg</code></td><td>40.64mm (8HP)</td><td>128.5mm</td><td class="pass">PASS</td></tr>
+<tr><td><code>res/Hilbert.svg</code></td><td>50.8mm (10HP)</td><td>128.5mm</td><td class="pass">PASS</td></tr>
+<tr><td><code>res/Polar.svg</code></td><td>20.32mm (4HP)</td><td>128.5mm</td><td class="pass">PASS</td></tr>
+</table>
+
+<h2>Preview Rendering</h2>
+<p><em>Note: Preview rendering requires manual verification in VCV Rack after launch. The SVGs are valid and correctly sized, but actual rendering in the Rack module browser must be confirmed by the user.</em></p>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>All SVGs are well-formed XML</td><td class="pass">PASS</td></tr>
+<tr><td>All SVGs have correct dimensions</td><td class="pass">PASS</td></tr>
+<tr><td>Panel SVGs use dark background (visible in Rack)</td><td class="pass">PASS</td></tr>
+<tr><td>Module name labels present in all SVGs</td><td class="pass">PASS</td></tr>
+<tr><td>Preview rendering in Rack</td><td class="warn">AWAITING MANUAL VERIFICATION</td></tr>
+</table>
+
+<h2>Summary</h2>
+<table>
+<tr><th>Category</th><th>Status</th></tr>
+<tr><td>Build</td><td class="pass">PASS — 0 errors, SDK warnings only</td></tr>
+<tr><td>Installation</td><td class="pass">PASS — installed to Rack2 plugin directory</td></tr>
+<tr><td>Registration</td><td class="pass">PASS — all 5 modules registered correctly</td></tr>
+<tr><td>Panel SVGs</td><td class="pass">PASS — 5 SVGs generated, correctly sized</td></tr>
+<tr><td>Preview Rendering</td><td class="warn">AWAITING — requires manual Rack launch</td></tr>
+</table>
+
+<p><strong>Overall Verdict:</strong> <span class="pass">PASS</span> — All automated checks pass. Manual verification of preview rendering in VCV Rack is recommended.</p>
+
+</body>
+</html>
